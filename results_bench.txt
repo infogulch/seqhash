@@ -1,6 +1,40 @@
+   Compiling version_check v0.9.5
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling typenum v1.20.1
+   Compiling shlex v2.0.1
+   Compiling utf8parse v0.2.2
+   Compiling find-msvc-tools v0.1.15
+   Compiling anstyle-parse v1.0.0
+   Compiling colorchoice v1.0.5
+   Compiling cc v1.9.0
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling anstyle-query v1.1.5
+   Compiling anstyle v1.0.14
+   Compiling heck v0.5.0
+   Compiling cfg-if v1.0.5
+   Compiling generic-array v0.14.7
+   Compiling strsim v0.11.1
+   Compiling clap_lex v1.1.1
+   Compiling anstream v1.0.0
+   Compiling cpufeatures v0.2.17
+   Compiling arrayvec v0.7.8
+   Compiling cpufeatures v0.3.1
+   Compiling constant_time_eq v0.4.2
+   Compiling hex v0.4.3
+   Compiling clap_builder v4.6.7
+   Compiling syn v3.0.9
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling blake3 v1.8.7
+   Compiling sha2 v0.10.9
+   Compiling clap_derive v4.6.7
+   Compiling clap v4.6.7
    Compiling seqhash v1.1.0 (/workspace/seqhash)
-    Finished `release` profile [optimized] target(s) in 3.21s
+    Finished `release` profile [optimized] target(s) in 8.23s
      Running `target/release/seqhash-bench`
 pclmulqdq=true
-gf2e64: 67108864 bytes × 8 → 47.1 MB/s
-gf2e127: 33554432 bytes × 4 → 16.0 MB/s
+gf2e64: 67108864 bytes × 8 → 96.3 MB/s
+gf2e127: 33554432 bytes × 4 → 41.9 MB/s
