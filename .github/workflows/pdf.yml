@@ -2,7 +2,7 @@ name: pdf
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["gf2e64-v*", "gf2e127-v*", "v*"]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install pandoc and typst (pinned releases)
+      - name: Install pandoc and typst
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz" \
@@ -27,15 +27,24 @@ jobs:
           curl -fsSL "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \
             | tar xJ -C "$RUNNER_TEMP/bin" --strip-components=1 typst-x86_64-unknown-linux-musl/typst
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Tool versions
-        run: pandoc --version | head -1 && typst --version
+      - name: Select construction from tag
+        id: sel
+        run: |
+          TAG="${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+          VERSION="$TAG"
+          CONSTRUCTION=gf2e64
+          if [ -z "$TAG" ]; then VERSION="$(git describe --tags --always --dirty)"; fi
+          case "$TAG" in
+            gf2e127-*) CONSTRUCTION=gf2e127 ;;
+            gf2e64-*|v*) CONSTRUCTION=gf2e64 ;;
+          esac
+          echo "construction=$CONSTRUCTION" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build PDFs
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: |
-          [ -n "$VERSION" ] || VERSION="$(git describe --tags --always --dirty)"
-          export VERSION
-          scripts/build_pdf.sh
+          CONSTRUCTION: ${{ steps.sel.outputs.construction }}
+          VERSION: ${{ steps.sel.outputs.version }}
+        run: scripts/build_pdf.sh
       - uses: actions/upload-artifact@v7
         with:
           name: pdf

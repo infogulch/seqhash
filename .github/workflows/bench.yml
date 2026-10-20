@@ -11,22 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Install Python deps
-        run: python -m pip install -r requirements.txt
+      - uses: dtolnay/rust-toolchain@stable
       - name: Runner info
         run: |
           mkdir -p build/bench
           { uname -a; grep -m1 'model name' /proc/cpuinfo; nproc; } | tee build/bench/runner.txt
-      - name: Benchmarks (shared runner; timings are noisy)
-        env:
-          PYTHON: python
-          RESULTS_DIR: build/bench
-        run: scripts/bench.sh
+      - name: Bench binary
+        run: |
+          RUSTFLAGS='-C target-cpu=native' cargo run --release --bin seqhash-bench | tee build/bench/bench.txt
+      - name: Criterion (optional short)
+        run: cargo bench --bench hash_throughput -- --sample-size 10 | tee build/bench/criterion.txt || true
       - uses: actions/upload-artifact@v7
         with:
           name: bench-results

@@ -12,26 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Install Python deps
-        run: python -m pip install -r requirements.txt
-      - name: Check CPU support for PCLMULQDQ / SSE4.1
-        run: grep -qw pclmulqdq /proc/cpuinfo && grep -qw sse4_1 /proc/cpuinfo
-      - name: Build, verify table, test vectors, core tests, reconciliation
-        env:
-          PYTHON: python
-          RESULTS_DIR: build/results
-        run: scripts/test.sh
-      - name: Upload test outputs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: test-results
-          path: |
-            build/results/
-            results_core.json
-          if-no-files-found: ignore
+          components: rustfmt, clippy
+      - name: Check CPU support for PCLMULQDQ
+        run: grep -qw pclmulqdq /proc/cpuinfo
+      - name: fmt
+        run: cargo fmt --check
+      - name: clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: test
+        run: cargo test --release
+      - name: hygiene
+        run: |
+          cargo run --release --bin seqhash-hygiene -- gf2e64 -L 4
+          cargo run --release --bin seqhash-hygiene -- gf2e64 --plant-test
