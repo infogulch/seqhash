@@ -1,0 +1,21 @@
+built A (100000 keys, 6.3s, height 41, root key 478d4eba) and B (100000 keys, 2.4s, height 38, root key 66e9b477)
+true diff: |A\B|=5 |B\A|=5 ; found: A learned 5, B learned 5 ; exact: True
+rounds (one-way message passes): 6, range entries sent: 593, fingerprints sent: 273, keys sent: 251, time 0.01s
+after applying: |A|=100005 |B|=100005 roots equal: True ; shapes still differ (heights 41 vs 38)
+
+-- extra runs (N=100k) --
+diff 0 deletes + 0 inserts:
+built A (100000 keys, 6.3s, height 44, root key f79bf74f) and B (100000 keys, 2.4s, height 38, root key 66c06c8e)
+true diff: |A\B|=0 |B\A|=0 ; found: A learned 0, B learned 0 ; exact: True
+rounds (one-way message passes): 1, range entries sent: 1, fingerprints sent: 1, keys sent: 0, time 0.00s
+after applying: |A|=100000 |B|=100000 roots equal: True ; shapes still differ (heights 44 vs 38)
+diff 1 deletes + 0 inserts:
+built A (100000 keys, 6.3s, height 40, root key 76a941c7) and B (99999 keys, 2.5s, height 38, root key 673bc4fa)
+true diff: |A\B|=1 |B\A|=0 ; found: A learned 0, B learned 1 ; exact: True
+rounds (one-way message passes): 6, range entries sent: 81, fingerprints sent: 49, keys sent: 25, time 0.00s
+after applying: |A|=100000 |B|=100000 roots equal: True ; shapes still differ (heights 40 vs 38)
+diff 50 deletes + 50 inserts:
+built A (100000 keys, 6.1s, height 41, root key 31f8fbe9) and B (100000 keys, 2.5s, height 38, root key 67173dae)
+true diff: |A\B|=50 |B\A|=50 ; found: A learned 50, B learned 50 ; exact: True
+rounds (one-way message passes): 6, range entries sent: 4849, fingerprints sent: 1681, keys sent: 2465, time 0.07s
+after applying: |A|=100050 |B|=100050 roots equal: True ; shapes still differ (heights 41 vs 38)

@@ -1,0 +1,34 @@
+== Field ==
+x^64+x^4+x^3+x+1 irreducible (Rabin): True
+C vs Python gf_mul mismatches / 20000: 0
+inverse/distributivity/trace-linearity spot checks OK; Tr(1)=0; frac Tr=1 over 4000 randoms: 0.513
+
+== Table ==
+accepted block index per byte (0..255): [1, 0, 0, 0, 1, 4, 1, 0, 4, 0, 0, 1, 1, 1, 0, 1, 0, 2, 3, 1, 0, 0, 2, 0, 1, 1, 0, 0, 2, 2, 0, 1, 0, 0, 4, 0, 0, 2, 0, 1, 0, 0, 3, 1, 2, 0, 1, 0, 6, 4, 2, 0, 0, 2, 0, 0, 0, 6, 0, 3, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 0, 1, 0, 4, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 2, 1, 1, 0, 3, 3, 1, 3, 3, 0, 1, 1, 0, 2, 1, 1, 2, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 2, 0, 0, 2, 0, 0, 1, 2, 3, 0, 1, 2, 0, 1, 2, 0, 1, 2, 3, 4, 2, 0, 1, 0, 2, 2, 1, 1, 0, 0, 0, 2, 2, 1, 1, 0, 0, 0, 3, 0, 0, 1, 0, 2, 0, 2, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1, 2, 1, 1, 0, 0, 0, 1, 0, 1, 2, 6, 3, 0, 0, 0, 1, 0, 0, 2, 1, 0, 1, 0, 1, 0, 0, 5, 0, 2, 1, 0, 0, 4, 1, 2, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 1, 0, 2, 0, 0, 2, 2, 1, 2, 0, 0, 0, 0, 1, 0]
+blocks examined 496, rejected 240 -> rejection rate 0.484; max index 6; histogram {0: 128, 1: 61, 2: 42, 3: 13, 4: 7, 5: 2, 6: 3}
+acceptance over first 40 XOF blocks of every byte stream: 5153/10240 = 0.5032 (theory ~ (1-1/q)^2/2 ~ 0.5)
+
+== Generator sanity (section 4 style checks) ==
+256 distinct matrices; distinct dets 256; distinct traces 256; all det!=0: True
+generators with ANY F-rational invariant line: 0 / 256
+commuting pairs among all 32640 generator pairs: 0
+3000 random products of length 2..16: irreducible charpoly 1498 (0.499), distinct 3000, scalar/identity 0
+distinct hashes over all strings of length <= 2 (1+256+65536=65793): 65793
+
+== Test vectors (32-byte serialization, hex) ==
+empty        0100000000000000000000000000000000000000000000000100000000000000
+0x00         2f6183ef28a7d74d9cac1edd6d5411f1fc3ada1a72c578d8b055abd658b5100e
+0x61 ('a')   8246561b95a5e5206705c1ca258b9faf53070fcea4cca47e8399d52655bbdad9
+abc          34b7d9ec67f8e8922074b5ba397860d3a7e5a141d532c64c8e09783b04588661
+hello world  14dc24efe9a0c5d5f4a7f21d0165151780b4025e71a1a0db1bef7e8d41ad556d
+(C and pure-Python backends agree on all vectors; H(x||y) == H(x)H(y) at 28 split points)
+
+== Framing ==
+unframed ['ab','c'] == ['a','bc'] : True 34b7d9ec67f8e892...
+framed   ['ab','c'] == ['a','bc'] : False 71b676bbc49a4e10... 88d248d1cf40f206...
+framed   []  vs ['']               : False
+
+== Rope (implicit treap) ==
+heights A/B/C: 24 24 27 | root left-subtree sizes: [2290, 165, 996]
+roots equal A==B==C: True | equal flat product: True
+randomized: 6000 ops {'insert': 2464, 'delete': 2065, 'split+concat': 549, 'range': 922}, 61 full from-scratch root recomputes + every split/range checked -> all OK (1.2s), final N=3399

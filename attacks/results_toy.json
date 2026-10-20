@@ -1,0 +1,189 @@
+{
+ "8": {
+  "n": 8,
+  "mod": "0x11b",
+  "gen_min_order": 3855,
+  "gen_max_order": 65535,
+  "gen_min_bits": 11.912515144802397,
+  "order_collisions": [
+   {
+    "kind": "gen",
+    "byte": 0,
+    "order": 65535,
+    "msg_len": 65535,
+    "verified": true
+   },
+   {
+    "kind": "word",
+    "word": "0341",
+    "L": 2,
+    "order": 255,
+    "type": "split",
+    "msg_len": 510,
+    "verified": true
+   }
+  ],
+  "best_order": {
+   "order": 255,
+   "bits": 7.994353436858858,
+   "word": "0341",
+   "type": "split"
+  },
+  "split_demo": {
+   "word": "5be3",
+   "q_m1": 255,
+   "msg_len": 510,
+   "mat_pow_ok": true,
+   "direct_hash_ok": true
+  },
+  "birthday": {
+   "w1": "83d8d316",
+   "w2": "abd51e",
+   "work": 77226,
+   "verified": true
+  },
+  "birthday_expected": 65536,
+  "practical": {
+   "kind": "word",
+   "word": "0341",
+   "L": 2,
+   "order": 255,
+   "type": "split",
+   "msg_len": 510,
+   "verified": true
+  }
+ },
+ "12": {
+  "n": 12,
+  "mod": "0x1009",
+  "gen_min_order": 28197,
+  "gen_max_order": 16777215,
+  "gen_min_bits": 14.783254055813366,
+  "order_collisions": [
+   {
+    "kind": "gen",
+    "byte": 1,
+    "order": 1864135,
+    "msg_len": 1864135,
+    "verified": true
+   },
+   {
+    "kind": "word",
+    "word": "1d16",
+    "L": 2,
+    "order": 4095,
+    "type": "split",
+    "msg_len": 8190,
+    "verified": true
+   }
+  ],
+  "best_order": {
+   "order": 4095,
+   "bits": 11.99964773652837,
+   "word": "1d16",
+   "type": "split"
+  },
+  "split_demo": {
+   "word": "288c",
+   "q_m1": 4095,
+   "msg_len": 8190,
+   "mat_pow_ok": true,
+   "direct_hash_ok": true
+  },
+  "birthday": null,
+  "birthday_expected": 16777216,
+  "practical": {
+   "kind": "word",
+   "word": "1d16",
+   "L": 2,
+   "order": 4095,
+   "type": "split",
+   "msg_len": 8190,
+   "verified": true
+  }
+ },
+ "16": {
+  "n": 16,
+  "mod": "0x1002b",
+  "gen_min_order": 16843009,
+  "gen_max_order": 4294967295,
+  "gen_min_bits": 24.00564656280524,
+  "order_collisions": [
+   {
+    "kind": "word",
+    "word": "b606",
+    "L": 2,
+    "order": 65535,
+    "type": "split",
+    "msg_len": 131070,
+    "verified": true
+   }
+  ],
+  "best_order": {
+   "order": 65535,
+   "bits": 15.999977986052736,
+   "word": "b606",
+   "type": "split"
+  },
+  "split_demo": {
+   "word": "719f",
+   "q_m1": 65535,
+   "msg_len": 131070,
+   "mat_pow_ok": true,
+   "direct_hash_ok": true
+  },
+  "birthday": null,
+  "birthday_expected": 4294967296,
+  "practical": {
+   "kind": "word",
+   "word": "b606",
+   "L": 2,
+   "order": 65535,
+   "type": "split",
+   "msg_len": 131070,
+   "verified": true
+  }
+ },
+ "20": {
+  "n": 20,
+  "mod": "0x100009",
+  "gen_min_order": 2364541135,
+  "gen_max_order": 1099511627775,
+  "gen_min_bits": 31.138913094003293,
+  "order_collisions": [
+   {
+    "kind": "word",
+    "word": "f983",
+    "L": 2,
+    "order": 349525,
+    "type": "split",
+    "msg_len": 699050,
+    "verified": true
+   }
+  ],
+  "best_order": {
+   "order": 349525,
+   "bits": 18.415036123416982,
+   "word": "f983",
+   "type": "split"
+  },
+  "split_demo": {
+   "word": "9a68",
+   "q_m1": 1048575,
+   "msg_len": 2097150,
+   "mat_pow_ok": true,
+   "direct_hash_ok": true
+  },
+  "birthday": null,
+  "birthday_expected": 1099511627776,
+  "practical": {
+   "kind": "word",
+   "word": "f983",
+   "L": 2,
+   "order": 349525,
+   "type": "split",
+   "msg_len": 699050,
+   "verified": true
+  }
+ }
+}

@@ -1,0 +1,8 @@
+D=281470681808895 (~2^48.00) | (q-1); est work 2^33
+probe: 0.74 M tests/s; 2^33 @ this rate => 193.9 min
+  progress trials=67108864 (~2^26.00) hits=0 elapsed=102s rate=0.66 M/s
+  progress trials=134217728 (~2^27.00) hits=0 elapsed=204s rate=0.66 M/s
+  progress trials=201326592 (~2^27.58) hits=0 elapsed=305s rate=0.66 M/s
+  progress trials=268435456 (~2^28.00) hits=0 elapsed=404s rate=0.66 M/s
+done hits=0 trials=318557191 (~2^28.25) wall=480.0s cpu=479.5s
+NO HIT within wall cap (expected trials ~2^33; ran ~2^28.25)

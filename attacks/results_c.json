@@ -1,0 +1,47 @@
+{
+ "generators": {
+  "min_order_bits": 119,
+  "max_order_bits": 128,
+  "full_order": 132,
+  "orders_lt_2_40": 0,
+  "proj_full_qp1": 256,
+  "proj_274177": 0,
+  "proj_other": 0,
+  "min_proj_bits": 65,
+  "min_det_bits": 55,
+  "max_det_bits": 64
+ },
+ "len2": {
+  "types": {
+   "scalar": 0,
+   "repeated": 0,
+   "split": 32606,
+   "irr": 32930
+  },
+  "n_ord_div_2_16": 0,
+  "n_ord_div_2_32": 0,
+  "n_ord_div_smooth41": 0,
+  "orders_lt_2_40": 0,
+  "orders_lt_2_48": 0,
+  "proj_274177_hits": 0,
+  "min_order_bits": 55,
+  "min_word": "2e9d",
+  "min_type": 2
+ },
+ "sample": {
+  "n": 1000000,
+  "types": {
+   "scalar": 0,
+   "repeated": 0,
+   "split": 500382,
+   "irr": 499618
+  },
+  "n_ord_div_2_16": 0,
+  "n_ord_div_2_32": 0,
+  "n_ord_div_smooth41": 0,
+  "orders_lt_2_40": 0,
+  "proj_274177_hits": 4,
+  "min_order_bits": 55,
+  "proj_274177_hits_NOTE": "DISCARDED: check_proj.c 2e6-word rerun found 0/999156; see DLOG_ANALYSIS.md"
+ }
+}

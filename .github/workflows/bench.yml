@@ -1,0 +1,33 @@
+name: bench
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install Python deps
+        run: python -m pip install -r requirements.txt
+      - name: Runner info
+        run: |
+          mkdir -p build/bench
+          { uname -a; grep -m1 'model name' /proc/cpuinfo; nproc; } | tee build/bench/runner.txt
+      - name: Benchmarks (shared runner; timings are noisy)
+        env:
+          PYTHON: python
+          RESULTS_DIR: build/bench
+        run: scripts/bench.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench-results
+          path: build/bench/

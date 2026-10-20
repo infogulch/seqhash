@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Build outputs
+build/
+*.so
+*.o
+*.pdf
+
+# Compiled attack harness binaries
+attacks/analyze
+attacks/check_proj
+attacks/find_smooth
+attacks/find_smooth48
