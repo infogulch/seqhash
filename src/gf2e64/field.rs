@@ -1,6 +1,6 @@
 //! GF(2^64) = GF(2)[x] / (x^64 + x^4 + x^3 + x + 1).
 
-use crate::pclmul::clmul64;
+use crate::pclmul::{clmul64, gf64_reduce};
 
 /// Irreducible modulus x^64+x^4+x^3+x+1 as low 64 bits of the poly (x^64 implied).
 pub const MOD_LO: u64 = 0b1_1011; // bits 0,1,3,4 → x^4+x^3+x+1
@@ -73,13 +73,7 @@ impl F64 {
 /// Reduce a degree-<128 polynomial modulo x^64+x^4+x^3+x+1.
 #[inline(always)]
 pub fn reduce128(p: u128) -> u64 {
-    let lo = p as u64;
-    let hi = (p >> 64) as u64;
-    // Same folding as gf64.c
-    let t = (hi >> 63) ^ (hi >> 61) ^ (hi >> 60);
-    let mut out = lo ^ hi ^ (hi << 1) ^ (hi << 3) ^ (hi << 4);
-    out ^= t ^ (t << 1) ^ (t << 3) ^ (t << 4);
-    out
+    gf64_reduce((p >> 64) as u64, p as u64)
 }
 
 /// Lazy: xor two unreduced products then reduce once.

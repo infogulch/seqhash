@@ -2,18 +2,26 @@
 
 use super::mat::Mat127;
 use super::table::{matrices_from_bytes, EMBEDDED_TABLE};
+use crate::pclmul;
 use std::sync::OnceLock;
 
 pub type Digest = [u8; 64];
 
-fn table() -> &'static [Mat127; 256] {
-    static T: OnceLock<[Mat127; 256]> = OnceLock::new();
-    T.get_or_init(|| matrices_from_bytes(EMBEDDED_TABLE))
+fn limb_table() -> &'static [[[u64; 2]; 4]; 256] {
+    static T: OnceLock<[[[u64; 2]; 4]; 256]> = OnceLock::new();
+    T.get_or_init(|| {
+        let mats = matrices_from_bytes(EMBEDDED_TABLE);
+        let mut out = [[[0u64; 2]; 4]; 256];
+        for i in 0..256 {
+            out[i] = mats[i].limbs();
+        }
+        out
+    })
 }
 
 #[derive(Clone, Debug)]
 pub struct Hasher {
-    acc: Mat127,
+    acc: [[u64; 2]; 4],
 }
 
 impl Default for Hasher {
@@ -25,32 +33,27 @@ impl Default for Hasher {
 impl Hasher {
     pub fn new() -> Self {
         Self {
-            acc: Mat127::IDENTITY,
+            acc: [[1, 0], [0, 0], [0, 0], [1, 0]],
         }
     }
 
     #[inline]
     pub fn update(&mut self, data: &[u8]) {
-        let t = table();
-        for &b in data {
-            self.acc = self.acc.mul(t[b as usize]);
-        }
+        pclmul::gf127_absorb(&mut self.acc, limb_table(), data);
     }
 
     pub fn finalize(self) -> Digest {
-        self.acc.to_bytes()
+        Mat127::from_limbs(self.acc).to_bytes()
     }
 
     pub fn finalize_matrix(self) -> Mat127 {
-        self.acc
+        Mat127::from_limbs(self.acc)
     }
 }
 
 #[inline]
 pub fn hash(data: &[u8]) -> Digest {
-    let mut h = Hasher::new();
-    h.update(data);
-    h.finalize()
+    Mat127::from_limbs(pclmul::gf127_hash_bytes(limb_table(), data)).to_bytes()
 }
 
 pub fn combine(left: &Digest, right: &Digest) -> Digest {

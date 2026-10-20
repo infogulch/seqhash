@@ -1,6 +1,7 @@
 //! 2×2 matrices over GF(2^127), typically in SL(2).
 
-use super::field::{mul_xor_reduce, F127};
+use super::field::F127;
+use crate::pclmul;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Mat127 {
@@ -19,13 +20,28 @@ impl Mat127 {
     };
 
     #[inline(always)]
-    pub fn mul(self, other: Self) -> Self {
+    pub fn from_limbs(w: [[u64; 2]; 4]) -> Self {
         Self {
-            a: F127(mul_xor_reduce(self.a.0, other.a.0, self.b.0, other.c.0)),
-            b: F127(mul_xor_reduce(self.a.0, other.b.0, self.b.0, other.d.0)),
-            c: F127(mul_xor_reduce(self.c.0, other.a.0, self.d.0, other.c.0)),
-            d: F127(mul_xor_reduce(self.c.0, other.b.0, self.d.0, other.d.0)),
+            a: F127::from_limbs(w[0]),
+            b: F127::from_limbs(w[1]),
+            c: F127::from_limbs(w[2]),
+            d: F127::from_limbs(w[3]),
         }
+    }
+
+    #[inline(always)]
+    pub fn limbs(self) -> [[u64; 2]; 4] {
+        [
+            self.a.limbs(),
+            self.b.limbs(),
+            self.c.limbs(),
+            self.d.limbs(),
+        ]
+    }
+
+    #[inline(always)]
+    pub fn mul(self, other: Self) -> Self {
+        Self::from_limbs(pclmul::gf127_mat_mul(&self.limbs(), &other.limbs()))
     }
 
     pub fn det(self) -> F127 {
@@ -82,17 +98,12 @@ impl Mat127 {
     }
 
     pub fn from_bytes(b: &[u8; 64]) -> Result<Self, &'static str> {
-        let a = F127::from_le_bytes(b[0..16].try_into().unwrap());
-        let bb = F127::from_le_bytes(b[16..32].try_into().unwrap());
-        let c = F127::from_le_bytes(b[32..48].try_into().unwrap());
-        let d = F127::from_le_bytes(b[48..64].try_into().unwrap());
-        // Reject if any stored limb had bit 127 set before masking.
         for chunk in b.chunks(16) {
             if chunk[15] & 0x80 != 0 {
                 return Err("field element >= 2^127");
             }
         }
-        let m = Self { a, b: bb, c, d };
+        let m = Self::from_xof_block(b);
         if m.det() != F127::ONE {
             return Err("det != 1");
         }

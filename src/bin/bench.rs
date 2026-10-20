@@ -1,51 +1,59 @@
-//! Simple throughput bench for gf2e64 and gf2e127.
+//! Throughput bench for gf2e64 and gf2e127 (best-of-3, matching historical C rebench).
+use seqhash::pclmul::{active_backend, Backend};
 use std::time::Instant;
 
-fn bench_gf2e64(size: usize, rounds: usize) {
-    let data = vec![0xA5u8; size];
-    for _ in 0..3 {
-        std::hint::black_box(seqhash::gf2e64::hash(&data));
+fn bench(name: &str, size: usize, f: impl Fn(&[u8]) -> u64) {
+    let mut data = vec![0u8; size];
+    for (i, b) in data.iter_mut().enumerate() {
+        *b = (i.wrapping_mul(131).wrapping_add(17)) as u8;
     }
-    let t0 = Instant::now();
+    let mut best = f64::INFINITY;
     let mut sink = 0u64;
-    for _ in 0..rounds {
-        let d = seqhash::gf2e64::hash(&data);
-        sink ^= u64::from_le_bytes(d[0..8].try_into().unwrap());
+    for _ in 0..3 {
+        let t0 = Instant::now();
+        sink ^= f(&data);
+        let dt = t0.elapsed().as_secs_f64();
+        if dt < best {
+            best = dt;
+        }
     }
     std::hint::black_box(sink);
-    let dt = t0.elapsed().as_secs_f64();
-    let total = (size as f64) * (rounds as f64);
-    println!(
-        "gf2e64: {size} bytes × {rounds} → {:.1} MB/s",
-        total / dt / 1e6
-    );
-}
-
-fn bench_gf2e127(size: usize, rounds: usize) {
-    let data = vec![0xA5u8; size];
-    for _ in 0..3 {
-        std::hint::black_box(seqhash::gf2e127::hash(&data));
-    }
-    let t0 = Instant::now();
-    let mut sink = 0u64;
-    for _ in 0..rounds {
-        let d = seqhash::gf2e127::hash(&data);
-        sink ^= u64::from_le_bytes(d[0..8].try_into().unwrap());
-    }
-    std::hint::black_box(sink);
-    let dt = t0.elapsed().as_secs_f64();
-    let total = (size as f64) * (rounds as f64);
-    println!(
-        "gf2e127: {size} bytes × {rounds} → {:.1} MB/s",
-        total / dt / 1e6
-    );
+    let mbs = (size as f64) / best / (1024.0 * 1024.0);
+    let ns = best * 1e9 / (size as f64);
+    println!("{name}: {size} B best-of-3 → {mbs:.1} MB/s ({ns:.2} ns/byte)");
 }
 
 fn main() {
+    let be = active_backend();
+    println!(
+        "clmul backend = {:?}{}",
+        be,
+        if be == Backend::Hardware {
+            " (runtime-detected)"
+        } else {
+            " (software fallback)"
+        }
+    );
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-    {
-        println!("pclmulqdq={}", std::is_x86_feature_detected!("pclmulqdq"));
-    }
-    bench_gf2e64(64 * 1024 * 1024, 8);
-    bench_gf2e127(32 * 1024 * 1024, 4);
+    println!(
+        "pclmulqdq={} sse4.1={}",
+        std::is_x86_feature_detected!("pclmulqdq"),
+        std::is_x86_feature_detected!("sse4.1")
+    );
+
+    let n = 64 * 1024 * 1024;
+    bench("gf2e64 ", n, |d| {
+        let h = seqhash::gf2e64::hash(d);
+        u64::from_le_bytes(h[0..8].try_into().unwrap())
+    });
+    bench("gf2e127", n, |d| {
+        let h = seqhash::gf2e127::hash(d);
+        // Sink every limb so LTO cannot DCE the bottom row (C rebench127 historically did).
+        let mut s = 0u64;
+        for chunk in h.chunks_exact(8) {
+            s ^= u64::from_le_bytes(chunk.try_into().unwrap());
+        }
+        s
+    });
 }
+

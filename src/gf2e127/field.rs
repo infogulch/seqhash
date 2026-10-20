@@ -77,6 +77,16 @@ impl F127 {
     pub fn from_le_bytes(b: [u8; 16]) -> Self {
         Self(u128::from_le_bytes(b) & MASK127)
     }
+
+    #[inline(always)]
+    pub fn limbs(self) -> [u64; 2] {
+        [self.0 as u64, (self.0 >> 64) as u64]
+    }
+
+    #[inline(always)]
+    pub fn from_limbs(w: [u64; 2]) -> Self {
+        Self((w[0] as u128) | ((w[1] as u128) << 64))
+    }
 }
 
 /// Unreduced product as (lo128, hi126-ish) — we pack into [u64; 4] limbs 0..3.

@@ -1,6 +1,7 @@
 //! 2×2 matrices over GF(2^64).
 
-use super::field::{mul_xor_reduce, F64};
+use super::field::F64;
+use crate::pclmul;
 
 /// Row-major [[a,b],[c,d]].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,14 +21,24 @@ impl Mat64 {
     };
 
     #[inline(always)]
-    pub fn mul(self, other: Self) -> Self {
-        // Lazy reduction: 8 clmul → 4 xor-pairs → 4 reduces.
+    pub fn from_limbs(w: [u64; 4]) -> Self {
         Self {
-            a: F64(mul_xor_reduce(self.a.0, other.a.0, self.b.0, other.c.0)),
-            b: F64(mul_xor_reduce(self.a.0, other.b.0, self.b.0, other.d.0)),
-            c: F64(mul_xor_reduce(self.c.0, other.a.0, self.d.0, other.c.0)),
-            d: F64(mul_xor_reduce(self.c.0, other.b.0, self.d.0, other.d.0)),
+            a: F64(w[0]),
+            b: F64(w[1]),
+            c: F64(w[2]),
+            d: F64(w[3]),
         }
+    }
+
+    #[inline(always)]
+    pub fn limbs(self) -> [u64; 4] {
+        [self.a.0, self.b.0, self.c.0, self.d.0]
+    }
+
+    /// Matrix product via the pclmul lazy-reduction kernel.
+    #[inline(always)]
+    pub fn mul(self, other: Self) -> Self {
+        Self::from_limbs(pclmul::gf64_mat_mul(&self.limbs(), &other.limbs()))
     }
 
     pub fn det(self) -> F64 {
