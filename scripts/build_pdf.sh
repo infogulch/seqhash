@@ -17,13 +17,14 @@ COMMON="-f gfm+tex_math_dollars --pdf-engine=typst --lua-filter=scripts/pdf.lua
   -V papersize=a4 -V margin.x=2.2cm -V margin.y=2.4cm -V fontsize=10.5pt
   --include-in-header=scripts/pdf-header.typ --fail-if-warnings"
 
+META="-M seqhash-docdir=docs"
+for d in $DOCS; do META="$META -M seqhash-docs=$d"; done
+
 echo "== SPEC"
 # shellcheck disable=SC2086
-pandoc docs/SPEC.md $COMMON -M date="$VERSION" -o "$OUT/SPEC-$VERSION.pdf"
+pandoc docs/SPEC.md $COMMON $META -M seqhash-self=SPEC -M date="$VERSION" -o "$OUT/SPEC-$VERSION.pdf"
 
 echo "== combined"
-META=""
-for d in $DOCS; do META="$META -M seqhash-docs=$d"; done
 # shellcheck disable=SC2086
 pandoc $(for d in $DOCS; do printf 'docs/%s.md ' "$d"; done) $COMMON $META \
   -M seqhash-combined=true \
