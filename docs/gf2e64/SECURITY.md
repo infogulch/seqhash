@@ -305,7 +305,7 @@ See [../gf2e127/SPEC.md](../gf2e127/SPEC.md) (**gf2e127-v0.1-draft**). Summary:
 5. **Forbid succinct repeats**; **hybrid** with BLAKE3/SHA-2 for adversarial binding.
 
 Girth hygiene for gf2e64: exhaustive evidence supports girth $>6$; CI proves no $H(w)=I$ for
-$1\\le|w|\\le 4$ with correct checks (odd lengths, involutions, duplicate digests).
+Girth hygiene for gf2e64: exhaustive evidence supports girth $>6$; CI proves no $H(w)=I$ for $1\le|w|\le 4$ with correct checks (odd lengths, involutions, duplicate digests).
 
 ---
 
