@@ -1,4 +1,4 @@
-/* Re-check proj|274177 rate; list any hits with verification. */
+/* Sample M^((q+1)/274177) scalar rate (~1/274177 per nonsplit), not "proj|274177". */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,12 +130,12 @@ int main(int argc, char **argv) {
                    mat_is_scalar(M274), mat_is_I(M274));
             /* full proj order: try dividing q+1 */
             int div274 = mat_is_scalar(M274);
-            printf("  => proj divides %s\n", div274 ? "274177" : "BIG? bug");
+            printf("  => M^BIG scalar; M^274177 scalar=%d (proj | 274177 only if true)\n", div274);
         }
         if ((i+1) % 500000 == 0)
             fprintf(stderr, "  %d words, %d irr, %d hits\n", i+1, n_irr, hits);
     }
     printf("sampled %d words, %d irr, %d hits with M^((q+1)/274177) scalar\n", N, n_irr, hits);
-    printf("expected hits ~ %.4f\n", n_irr * (274177.0 / (((__uint128_t)1<<64)+1)));
+    printf("expected hits (WRONG formula historically; use n_irr/274177) ~ %.4f\n", n_irr * (274177.0 / (((__uint128_t)1<<64)+1)));
     return 0;
 }

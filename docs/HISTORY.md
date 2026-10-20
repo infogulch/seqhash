@@ -1,6 +1,6 @@
 # Associative Hash for Ordered Sequences: Design History
 
-This document traces how the associative sequence hash (seqhash) got from a 2021 notebook to the present publication. It credits the people whose criticism shaped it. For the current design, see [SPEC.md](SPEC.md), [SECURITY.md](SECURITY.md), and [DESIGN.md](DESIGN.md).
+This document traces how the associative sequence hash (seqhash) got from a 2021 notebook to the present publication. It credits the people whose criticism shaped it. For the current design, see [gf2e64/SPEC.md](gf2e64/SPEC.md), [gf2e64/SECURITY.md](gf2e64/SECURITY.md), and [DESIGN.md](DESIGN.md).
 
 The original blog (blog.infogulch.com) no longer resolves, so the links below point to source files at specific commits. Copies of the author's own historical documents are in [history/](history/).
 

@@ -1,57 +1,65 @@
 # seqhash — Associative Hash for Ordered Sequences
 
-**Version:** v1.0 (digests frozen for the v1.x series).
+Associative sequence hashes into matrix groups over binary fields. Constructions are versioned
+independently as `<construction>-v<N>.<M>` (see [docs/VERSIONING.md](docs/VERSIONING.md)).
 
-Associative sequence hash into $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
-Table v1 context: `Associative sequence hash 2x2 v1`.
+| Construction | Group / field | Status | Digests |
+|---|---|---|---|
+| **[gf2e64](docs/gf2e64/SPEC.md)** | GL(2, $\mathbb{F}_{2^{64}}$) | **gf2e64-v1.1** (digests = gf2e64-v1.0 / git tag `v1.0`) | 32 bytes |
+| **[gf2e127](docs/gf2e127/SPEC.md)** | SL(2, $\mathbb{F}_{2^{127}}$) | **gf2e127-v0.1-draft** | 64 bytes |
 
-**Documentation:** start at [docs/README.md](docs/README.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+Not GF(2^128): that degree is a trap field for this design family.
+
+## Quick start (Rust)
+
+```bash
+cargo test
+cargo run --release --bin seqhash-hygiene -- gf2e64 -L 4
+cargo run --release --bin seqhash-hygiene -- gf2e64 --plant-test
+RUSTFLAGS='-C target-cpu=native' cargo run --release --bin seqhash-bench
+cargo run --release --bin seqhash-gen-table -- gf2e64 -o /tmp/t.bin --indices /tmp/t.idx
+```
+
+```rust
+use seqhash::gf2e64::{hash, combine};
+
+let a = hash(b"hello");
+let b = hash(b" world");
+assert_eq!(combine(&a, &b), hash(b"hello world"));
+```
+
+## Documentation
 
 | Doc | |
 |---|---|
-| [docs/SPEC.md](docs/SPEC.md) | Specification v1.0 |
-| [docs/SECURITY.md](docs/SECURITY.md) | Security analysis and measured attacks |
-| [docs/DESIGN.md](docs/DESIGN.md) | Applications, trees, sync, proofs |
+| [docs/VERSIONING.md](docs/VERSIONING.md) | Construction-qualified version scheme |
+| [docs/gf2e64/SPEC.md](docs/gf2e64/SPEC.md) | gf2e64 specification |
+| [docs/gf2e64/SECURITY.md](docs/gf2e64/SECURITY.md) | gf2e64 security analysis |
+| [docs/gf2e127/SPEC.md](docs/gf2e127/SPEC.md) | gf2e127 draft specification |
+| [docs/DESIGN.md](docs/DESIGN.md) | Applications, trees, sync |
 | [docs/HISTORY.md](docs/HISTORY.md) | Design history |
 
-## Quick start
-
-```bash
-scripts/test.sh       # build libgf64.so, regenerate + verify table, test vectors, tests, sync demo
-scripts/bench.sh      # single-thread benchmarks
-./run_all.sh          # both
-scripts/build_pdf.sh  # PDFs of the docs into build/pdf/ (needs pandoc >= 3.1 and typst)
-```
-
-Requires Python 3, `gcc` with PCLMUL, and network once for `pip install -r requirements.txt` into `.venv`.
-
-CI (`.github/workflows/`): `test.yml` runs the test script on every push and pull request; `bench.yml` runs benchmarks on manual dispatch and uploads the output as an artifact; `pdf.yml` builds the PDFs on `v*` tags and attaches them to the GitHub release.
+PDF build: `scripts/build_pdf.sh` (pandoc + typst). Tags `gf2e64-v*` build gf2e64 PDFs.
 
 ## Warning
 
-No collision-resistance or MAC claims. Against a malicious party the best known short-message
-collision cost is about $2^{32}$ work; succinct repeats break at $\sim 2^{18}$. Malleable by design.
-Verifiers must not accept succinct repeat representations. See [docs/SECURITY.md](docs/SECURITY.md)
-and [docs/SPEC.md](docs/SPEC.md) §8.
+No collision-resistance or MAC claims. For **gf2e64**, unrestricted succinct repeats are **O(1)**;
+short explicit collisions are about $2^{32}$ work; see [docs/gf2e64/SECURITY.md](docs/gf2e64/SECURITY.md).
+Verifiers must not accept succinct repeat representations.
 
 ## Layout
 
 | Path | |
 |---|---|
-| `seqhash.py`, `gf64.c`, `rope.py` | Core implementation |
-| `seqhash_table_v1.bin` | Table cache |
-| `test_core.py`, `recon.py`, `bench.py`, `check_vectors.py` | Tests and demos |
-| `scripts/` | Test, bench and PDF build scripts |
-| `attacks/` | Cryptanalysis harness |
-| `research/v2/` | Draft v2 design and research notes |
-| `docs/` | Specification and design docs |
-| `results_*.txt` | Last local run outputs |
+| `src/` | Rust library (`gf2e64`, `gf2e127`, `pclmul`) and tools |
+| `tables/` | Embedded published tables |
+| `docs/` | Specifications and design docs |
+| `research/historical/` | Non-normative attack / measurement scripts |
+| `attacks/` | Earlier cryptanalysis harness (historical) |
 
 ## License
 
 Copyright 2026 infogulch.
 
-- **Code** (everything outside `docs/`): dual-licensed under either the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your option.
-- **Documentation** (`docs/`, including `docs/history/`): [Creative Commons Attribution 4.0 International](docs/LICENSE) (CC BY 4.0).
-
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this work, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
+- **Code:** [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE).
+- **Documentation** (`docs/`): [CC BY 4.0](docs/LICENSE).
