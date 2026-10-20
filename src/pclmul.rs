@@ -393,7 +393,6 @@ fn gf127_hash_bytes_portable(
     acc
 }
 
-
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[target_feature(enable = "pclmulqdq", enable = "sse4.1", enable = "avx2")]
 unsafe fn gf127_hash_bytes_pclmul(table: &[[[u64; 2]; 4]; 256], data: &[u8]) -> [[u64; 2]; 4] {
@@ -477,10 +476,22 @@ unsafe fn gf127_hash_bytes_pclmul(table: &[[[u64; 2]; 4]; 256], data: &[u8]) -> 
     }
 
     [
-        [_mm_cvtsi128_si64(a0) as u64, _mm_extract_epi64(a0, 1) as u64],
-        [_mm_cvtsi128_si64(a1) as u64, _mm_extract_epi64(a1, 1) as u64],
-        [_mm_cvtsi128_si64(a2) as u64, _mm_extract_epi64(a2, 1) as u64],
-        [_mm_cvtsi128_si64(a3) as u64, _mm_extract_epi64(a3, 1) as u64],
+        [
+            _mm_cvtsi128_si64(a0) as u64,
+            _mm_extract_epi64(a0, 1) as u64,
+        ],
+        [
+            _mm_cvtsi128_si64(a1) as u64,
+            _mm_extract_epi64(a1, 1) as u64,
+        ],
+        [
+            _mm_cvtsi128_si64(a2) as u64,
+            _mm_extract_epi64(a2, 1) as u64,
+        ],
+        [
+            _mm_cvtsi128_si64(a3) as u64,
+            _mm_extract_epi64(a3, 1) as u64,
+        ],
     ]
 }
 
