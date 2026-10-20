@@ -1,0 +1,12 @@
+# Best of 3 × 64 MiB, Intel Xeon with PCLMUL + VPCLMUL, -O3 -march=native
+# rebench127.c / bench.c, real generator tables where noted
+
+seqhash64  eager (v1 table)     90.4 MB/s   10.55 ns/byte
+seqhash64  lazy-xor (v1 table) 113.9 MB/s    8.37 ns/byte
+seqhash127 Karatsuba (v2 table) 103.3 MB/s    9.24 ns/byte
+F_p p=2^64-13493 (synth table)   69.8 MB/s   13.66 ns/byte
+Goldilocks F_p (naive red.)      31.6 MB/s   30.19 ns/byte
+F_p p=2^127-754845 (naive)       14.1 MB/s   67.48 ns/byte
+
+# Field-mul cross-check: fields_test.py 20000 randoms × 5 kernels: OK
+# seqhash127 table: 256/256 det=1, associativity ok, max XOF block idx 7

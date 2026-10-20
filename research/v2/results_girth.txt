@@ -1,0 +1,2 @@
+k=2 side=256^k=2^16 relations_len_4=0 example=0000||0000 time=0.08s
+k=3 side=256^k=2^24 relations_len_6=0 example=000000||000000 time=16.65s

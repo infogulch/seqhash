@@ -1,0 +1,20 @@
+hit code=00037911 x0=2c93b1ee2cb47072 (kind0) x1=671dd83cd3c5bb29 (kind1)
+hit code=000a8b30 x0=45edf7b49fa3de62 (kind0) x1=7b051a3ab7d156d2 (kind1)
+hit code=000ab76f x0=0be19b3ad35d82c8 (kind0) x1=8f3a1a0c272c378e (kind1)
+verify Borel (P[2]==0): 0  P=00f27ab320ab052c 50fd75973763ed58 63fbdb6473427dd6 e944a996caf2d0d4
+C=20 N=2^11.0 hits=6 time=0.00s
+hit code=004d7d72 x0=91614d60e1d39e0c (kind0) x1=6e5ef9e369d622d3 (kind1)
+hit code=007cc5a0 x0=21d9614721b96cdf (kind0) x1=81f17b81d715f670 (kind1)
+hit code=00b7039b x0=c99b36e56a3e5b34 (kind0) x1=0b286dc180eb5d99 (kind1)
+verify Borel (P[2]==0): 0  P=456e7c27b03a48f5 50c347eeac47e2b5 8b5a4684bfc05aae 312b0f2b2f342dae
+C=24 N=2^13.0 hits=4 time=0.01s
+hit code=023442fe x0=c24a68846f535e73 (kind0) x1=4289d057ed2ecb64 (kind1)
+hit code=05fc2f1f x0=09765a1327b0d41a (kind0) x1=c4048490d4f655b0 (kind1)
+hit code=0a0b41da x0=140bf65c0b5bb9ab (kind0) x1=a35415800980f72b (kind1)
+verify Borel (P[2]==0): 0  P=64240bbfb7c0695f 2b02c525d94842f7 fc84cf10c0c9784d 1cdbe7de613f67ff
+C=28 N=2^15.0 hits=4 time=0.03s
+hit code=19c39871 x0=1f81e4225e96fe5c (kind0) x1=a30e600a8a9a1fd6 (kind1)
+hit code=2989b5a6 x0=574caaba502576b9 (kind0) x1=0027c5d48a13de51 (kind1)
+hit code=785c948b x0=be977d8210a31b9d (kind0) x1=8dbd6d487b084bed (kind1)
+verify Borel (P[2]==0): 0  P=c501821d168a3996 df85a985e64d944e 0c4a53e6fb957aa8 e5a08c6d2073c0c9
+C=32 N=2^17.0 hits=6 time=0.12s

@@ -1,0 +1,17 @@
+Direct-product hedge: GL2(F_{2^64}) x GL2(F_{2^61})  (or SL2 x SL2)
+
+Order-attack (succinct / smooth):
+  v1 alone: ~2^20 work, message ~2^54 (measured)
+  61 alone: no divisor of q-1 below 2^61-1 (prime); best nonsplit D|q+1 with D<=2^32 is D=3,
+            work ~2*(2^61)/3 ≈ 2^61
+  product: need simultaneous smooth order => work is essentially the 61-side (~2^61),
+            v1's 2^20 attack does NOT lift
+
+Mullan-Tsaban short-collision (heuristic, literature + toy confirmed phase structure):
+  v1 alone: ~2^{32} work, collision length O(log^2 q) bytes
+  61 alone: ~2^{30.5}
+  product: MITM on Borel64 x Borel61, code space ~2^{125}, work ~2^{62.5}
+
+State: 64 bytes (two 32-byte digests) or 48 with SL2-normalization.
+Speed: ~ half of v1 if run sequentially; near v1 if the two field muls are interleaved
+       (both PCLMUL).

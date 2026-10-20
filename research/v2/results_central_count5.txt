@@ -1,0 +1,8 @@
+HIT thread=5 word=5d2efd979b after_this_thread=441069979
+HIT thread=5 word=3959c95cfb after_this_thread=795418363
+HIT thread=0 word=f642a558a6 after_this_thread=979159718
+HIT thread=5 word=f6a920f084 after_this_thread=2222777732
+HIT thread=3 word=f78d324552 after_this_thread=2399517522
+HIT thread=6 word=2fedb0774c after_this_thread=3385602124
+HIT thread=5 word=be3bf3bde3 after_this_thread=3446214115
+total_words=34359738368 (2^35.00) time=134.5s rate=255.4 Mwords/s hits=7 expected=8.0

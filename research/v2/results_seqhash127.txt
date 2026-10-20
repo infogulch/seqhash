@@ -1,0 +1,7 @@
+table: seqhash127_table.bin (16384 bytes), context "Associative sequence hash 2x2 GF2^127 v2-draft"
+modulus x^127+x+1, irreducible (PARI)
+det=1 count: 256/256
+length-1 digests distinct: yes
+associativity h(a||b)=h(a)h(b): yes
+max accepted XOF block index: 7
+throughput (real table, 64 MiB): 103.3 MB/s (9.24 ns/byte)
