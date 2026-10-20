@@ -9,8 +9,23 @@ build/
 *.o
 *.pdf
 
-# Compiled attack harness binaries
+# Compiled binaries (sources stay tracked)
+check_table_props
 attacks/analyze
 attacks/check_proj
 attacks/find_smooth
 attacks/find_smooth48
+
+# Local research tool binaries (sources and NOTES stay tracked)
+research/v2/gen127
+research/v2/check127
+research/v2/bench
+research/v2/rebench127
+research/v2/girth
+research/v2/rho
+research/v2/central_search
+research/v2/central_count
+research/v2/central_count5
+research/v2/mt_demo
+research/v2/mt_verify
+research/v2/_t.c

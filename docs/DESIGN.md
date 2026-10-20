@@ -168,6 +168,10 @@ Reconciliation of 100k keys with a handful of differences completed in tens of m
 
 ## 7. Design checklist
 
+Table v1.0 hygiene (measured; see [SECURITY.md](SECURITY.md) §4): no commuting generator
+pairs, girth $>6$. These are necessary sanity checks, not a collision-resistance argument.
+Adversarial collision cost is about $2^{32}$ for short messages ([SECURITY.md](SECURITY.md) §2).
+
 1. Use seqhash among trusting peers, or behind a conventional hash.
 2. Frame variable-length elements.
 3. Do not expose a verification API that accepts succinct repeats.

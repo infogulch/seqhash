@@ -10,7 +10,7 @@ This is a functional construction and a research prototype. **It is not a genera
 
 | Doc | Contents |
 |---|---|
-| [SPEC.md](SPEC.md) | Bit-level specification of table v1: field, table generation, framing, test vectors, constant-time requirements, claims and non-claims |
+| [SPEC.md](SPEC.md) | Bit-level specification of table **v1.0**: field, table generation, framing, test vectors, constant-time requirements, claims and non-claims |
 | [SECURITY.md](SECURITY.md) | Threat model, Cayley-hash context, measured order attacks (including a concrete succinct collision), toy-field scaling, v2 ideas |
 | [DESIGN.md](DESIGN.md) | Shape-independent trees, ropes / Zed SumTree, replica sync, proof caveats, comparison with MPT/Verkle/SMT/ICS-23/NMT, performance |
 | [HISTORY.md](HISTORY.md) | Design history |

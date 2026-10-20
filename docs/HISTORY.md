@@ -53,7 +53,7 @@ The original blog (blog.infogulch.com) no longer resolves, so the links below po
 
 The same HN comment pitched the idea as useful for verifying data "while avoiding baking in incidental details about the data structure itself." **kragen** (Kragen Javier Sitaker) independently described [monoidal hash functions for hash-consed ropes](https://github.com/kragen/dernocua/blob/24aecae8cd2e196cbf9a68b546e40640aea8b20b/text/hash-consing-ropes.md), built by composing affine maps mx + b. He cited Merklist-GF and noted that "the linearity of this simple family of monoids might pose a problem" against adversaries. Development then stopped. The addendum promised for the original post, explaining the zero-matrix break, was never written.
 
-## 6. Redesign: 2×2 over GF(2⁶⁴) with a curated table (2026)
+## 6. Redesign: 2x2 over GF(2^64) with a curated table (2026)
 
 **Design.** In a [Grok session](https://grok.com/share/bGVnYWN5_b48a7c01-e435-4cce-b082-b8cb4f84fa7d) the author made four decisions:
 

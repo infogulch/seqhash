@@ -25,6 +25,9 @@ echo "regen     $b"
 echo "== test vectors (docs/SPEC.md section 6)"
 "$PYTHON" check_vectors.py
 
+echo "== table hygiene (commuting pairs, girth > 4)"
+"$PYTHON" check_table_props.py
+
 echo "== test_core.py"
 "$PYTHON" test_core.py | tee "$OUT/results_core.txt"
 

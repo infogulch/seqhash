@@ -1,4 +1,7 @@
-# Associative Hash for Ordered Sequences: Specification v1
+# Associative Hash for Ordered Sequences: Specification v1.0
+
+**Status:** v1.0. Digests of table v1 are frozen: the context string, field, table, and
+32-byte encoding do not change in any v1.x release. Output-changing work is reserved for v2.
 
 This document specifies **seqhash** table v1, an associative sequence hash: a monoid homomorphism from byte strings into $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
 
@@ -161,6 +164,9 @@ Once the table is fixed, the algorithm has no data-dependent branches. **Table l
 ### 7.3 Domain separation / versioning
 
 - Table v1 is defined by the context string in §1. A future table must use a **new** context string; digests under different tables are not comparable.
+- **Versioning policy.** `v1.x` releases keep digests and test vectors bit-identical. Performance
+  and documentation improvements that do not change outputs are allowed in v1.x. Any change to
+  the field, table, encoding, or context string is a new major version (v2+).
 - Applications that hash multiple kinds of structured data should apply their own outer domain separation (e.g. a type prefix inside the framed payload) in addition to the table context.
 
 ---
@@ -179,7 +185,7 @@ Seqhash table v1 **must not** be treated as providing:
 
 | Property | Status |
 |---|---|
-| Collision resistance | **Unproven.** Family of Cayley / matrix-product hashes has a history of breaks. Concrete order attacks produce collisions; see [SECURITY.md](SECURITY.md). |
+| Collision resistance | **No claim.** Concrete attacks give collisions at $\sim 2^{32}$ work for short/central paths and $\sim 2^{18}$ for succinct repeats; see [SECURITY.md](SECURITY.md). |
 | Second-preimage resistance | Unproven. |
 | MAC / PRF security | **No.** The map is a public monoid hom, not a keyed PRF. |
 | Resistance to length extension | **No.** $H(x\|y) = H(x)\,H(y)$ by design. |

@@ -1,13 +1,15 @@
 # seqhash — Associative Hash for Ordered Sequences
 
+**Version:** v1.0 (digests frozen for the v1.x series).
+
 Associative sequence hash into $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
 Table v1 context: `Associative sequence hash 2x2 v1`.
 
-**Documentation:** start at [docs/README.md](docs/README.md)
+**Documentation:** start at [docs/README.md](docs/README.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 | Doc | |
 |---|---|
-| [docs/SPEC.md](docs/SPEC.md) | Specification v1 |
+| [docs/SPEC.md](docs/SPEC.md) | Specification v1.0 |
 | [docs/SECURITY.md](docs/SECURITY.md) | Security analysis and measured attacks |
 | [docs/DESIGN.md](docs/DESIGN.md) | Applications, trees, sync, proofs |
 | [docs/HISTORY.md](docs/HISTORY.md) | Design history |
@@ -27,7 +29,10 @@ CI (`.github/workflows/`): `test.yml` runs the test script on every push and pul
 
 ## Warning
 
-No collision-resistance or MAC claims. Malleable by design. Verifiers must not accept succinct repeat representations. See [docs/SECURITY.md](docs/SECURITY.md) and [docs/SPEC.md](docs/SPEC.md) §8.
+No collision-resistance or MAC claims. Against a malicious party the best known short-message
+collision cost is about $2^{32}$ work; succinct repeats break at $\sim 2^{18}$. Malleable by design.
+Verifiers must not accept succinct repeat representations. See [docs/SECURITY.md](docs/SECURITY.md)
+and [docs/SPEC.md](docs/SPEC.md) §8.
 
 ## Layout
 
@@ -38,6 +43,7 @@ No collision-resistance or MAC claims. Malleable by design. Verifiers must not a
 | `test_core.py`, `recon.py`, `bench.py`, `check_vectors.py` | Tests and demos |
 | `scripts/` | Test, bench and PDF build scripts |
 | `attacks/` | Cryptanalysis harness |
+| `research/v2/` | Draft v2 design and research notes |
 | `docs/` | Specification and design docs |
 | `results_*.txt` | Last local run outputs |
 

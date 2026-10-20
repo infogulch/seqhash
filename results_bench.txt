@@ -1,18 +1,18 @@
 == field multiplication ==
-C (PCLMULQDQ), dependent chain inside C :   5.26 ns/mul  (190 M mul/s)
-C via ctypes, one call per mul           :    413 ns/mul
-pure Python shift-and-xor                :   7040 ns/mul
-2x2 matrix mul via ctypes (8 field muls) :    469 ns/matmul (this is what the trees pay per node)
+C (PCLMULQDQ), dependent chain inside C :   5.20 ns/mul  (192 M mul/s)
+C via ctypes, one call per mul           :    467 ns/mul
+pure Python shift-and-xor                :   7264 ns/mul
+2x2 matrix mul via ctypes (8 field muls) :    496 ns/matmul (this is what the trees pay per node)
 
 == hashing long byte strings ==
-C backend, 64 MiB      : 63.9 MB/s (1.05 s, 15.7 ns/byte)
-pure Python, 20 kB     : 0.0166 MB/s (1.20 s)
-(reference) BLAKE3 64 MiB : 5676 MB/s ; SHA-256 : 1843 MB/s
+C backend, 64 MiB      : 94.5 MB/s (0.71 s, 10.6 ns/byte)
+pure Python, 20 kB     : 0.0164 MB/s (1.22 s)
+(reference) BLAKE3 64 MiB : 4951 MB/s ; SHA-256 : 1516 MB/s
 
 == rope edits at N = 100,000 ==
-build by 100000 appends: 2.1 s (21.2 us/insert), height 41
-insert at random index :   61.8 us/op
-delete at random index :   61.7 us/op
-range_hash(i,j)        :   24.1 us/op
-split + concat         :   60.7 us/op
-(for comparison) from-scratch recompute of root over 100000 leaves: 48 ms
+build by 100000 appends: 2.2 s (22.2 us/insert), height 41
+insert at random index :   72.5 us/op
+delete at random index :   68.0 us/op
+range_hash(i,j)        :   26.4 us/op
+split + concat         :   64.9 us/op
+(for comparison) from-scratch recompute of root over 100000 leaves: 57 ms
