@@ -137,11 +137,14 @@ function Pandoc(doc)
     if not name then return l.content end                          -- other relative file
     local text = stringify(l.content)
     local is_filename = text:match("^%s*(%u+)%.md") ~= nil
+    -- "SPEC §5" / "SECURITY §5.3": same resolution as a filename link.
+    local is_short = text:match("^%s*" .. name .. "%s*" .. SECT .. "[%d.]+%s*$") ~= nil
+    local rewrite = is_filename or is_short
     if combined then
-      local content = is_filename and words(label(name, frag)) or l.content
+      local content = rewrite and words(label(name, frag)) or l.content
       return pandoc.Link(content, "#" .. anchor(name, frag))
     end
-    if is_filename then return mention(name, frag) end
+    if rewrite then return mention(name, frag) end
     if present(name) then return l.content end
     local out = pandoc.Inlines(l.content)
     out:insert(pandoc.Space())

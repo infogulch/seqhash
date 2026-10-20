@@ -25,7 +25,7 @@ flowchart TB
 
 A Merkle tree over fixed-size chunks also updates in $O(\log N)$, but its root depends on chunking and tree shape unless positions are canonicalized (tries, Prolly trees, …). Seqhash gives a canonical root for **raw sequence order** without fixing a chunking.
 
-**Framing** (SPEC §5) is required for lists of blobs so that `["ab","c"]` and `["a","bc"]` differ.
+**Framing** ([SPEC §5](SPEC.md#5-element-framing-lists-and-sequences-of-blobs)) is required for lists of blobs so that `["ab","c"]` and `["a","bc"]` differ.
 
 ---
 
@@ -37,7 +37,7 @@ A rope stores a string as a balanced tree of chunks. Putting a seqhash product i
 
 **Zed** (the editor by [Zed Industries](https://zed.dev)) uses a structure called **SumTree**: a copy-on-write B+ tree whose leaves hold items and whose every node stores a **Summary**—anything that forms a monoid under `add_summary` (`zed-sum-tree` / in-tree `sum_tree` crate). Zed’s rope is a SumTree of text chunks; summaries currently track things like length and newline counts so the editor can seek in $O(\log N)$. Seqhash fits as **one more summary component**: each chunk contributes $H(\mathrm{frame}(\mathrm{chunk}))$ (or $H(\mathrm{chunk})$ if chunking is itself the framing), and internal nodes multiply child digests. This document does not claim Zed has adopted seqhash; it only notes the API match.
 
-**Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$, a succinct repeat is exactly the object order attacks exploit (SECURITY §5.3). If a rope representation includes repeat nodes, either expand before hashing or refuse to accept unexpanded repeats when verifying a digest against SPEC.
+**Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$, a succinct repeat is exactly the object order attacks exploit ([SECURITY §5.3](SECURITY.md#53-smooth-order--succinct-collisions-the-real-dent)). If a rope representation includes repeat nodes, either expand before hashing or refuse to accept unexpanded repeats when verifying a digest against SPEC.
 
 ### 2.2 Replica sync (range-based set reconciliation)
 
@@ -136,7 +136,7 @@ Seqhash’s niche versus these is not “better absence proofs.” It is **canon
 
 ## 5. Framing in practice
 
-- Lists of variable-length blobs: varint length prefix (SPEC §5).
+- Lists of variable-length blobs: varint length prefix ([SPEC §5](SPEC.md#5-element-framing-lists-and-sequences-of-blobs)).
 - Rows in a table: encode each row with a deterministic schema codec, then frame.
 - Text ropes: either hash chunk bytes directly (chunk boundaries become part of the *sequence of chunks*, not of the character string—peers must share chunking) or hash the character sequence with a leaf per character/rune (expensive) or per fixed-size block of the logical string (block boundaries defined in string index space, not rope shape).
 - Always document whether the digest is over logical content or over a particular chunking.
@@ -172,7 +172,7 @@ Reconciliation of 100k keys with a handful of differences completed in tens of m
 2. Frame variable-length elements.
 3. Do not expose a verification API that accepts succinct repeats.
 4. Do not advertise opaque product paths as membership/absence proofs without per-node binding proofs.
-5. For secret inputs, implement constant-time table access (SPEC §7.2).
+5. For secret inputs, implement constant-time table access ([SPEC §7.2](SPEC.md#72-constant-time-secret-inputs)).
 6. Version the table domain string when parameters change.
 
 ---
