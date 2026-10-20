@@ -146,7 +146,7 @@ constant-time.
 | Collision resistance at $\sim 2^{64}$ | Design target against known generic SL₂ attacks, **not a proof**. |
 | Unrestricted succinct repeats | **Broken in $O(1)$** in any finite group; API must reject $(w,k)$ verification. |
 | Preimage / second-preimage | Heuristically subexponential (FPPR); concrete cost at $n=127$ unknown. May compete with $2^{63.5}$. |
-| Direct-product hedges | **Not** a $\sqrt{}$ security multiplier; composition costs $\sim C_A+C_B$. |
+| Direct-product hedges | **Not** a $\sqrt{C_A C_B}$ security multiplier; composition costs $\sim C_A+C_B$. |
 | MAC / PRF / opaque product binding | **No** (homomorphism). |
 
 ### Mandatory application rules
