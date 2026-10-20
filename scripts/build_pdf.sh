@@ -1,7 +1,8 @@
 #!/bin/sh
 # Build PDFs of the docs with pandoc + Typst.
 #   build/pdf/seqhash-<version>.pdf   combined: SPEC, SECURITY, DESIGN, HISTORY
-#   build/pdf/<DOC>-<version>.pdf     one per document
+#                                     (TOC and each document start on a new page)
+#   build/pdf/SPEC-<version>.pdf      standalone specification
 # Requires pandoc (>= 3.1) and typst on PATH. VERSION defaults to `git describe`.
 set -e
 cd "$(dirname "$0")/.."
@@ -16,11 +17,9 @@ COMMON="-f gfm+tex_math_dollars --pdf-engine=typst --lua-filter=scripts/pdf.lua
   -V papersize=a4 -V margin.x=2.2cm -V margin.y=2.4cm -V fontsize=10.5pt
   --include-in-header=scripts/pdf-header.typ --fail-if-warnings"
 
-for d in $DOCS; do
-  echo "== $d"
-  # shellcheck disable=SC2086
-  pandoc docs/$d.md $COMMON -M date="$VERSION" -o "$OUT/$d-$VERSION.pdf"
-done
+echo "== SPEC"
+# shellcheck disable=SC2086
+pandoc docs/SPEC.md $COMMON -M date="$VERSION" -o "$OUT/SPEC-$VERSION.pdf"
 
 echo "== combined"
 META=""
@@ -31,7 +30,7 @@ pandoc $(for d in $DOCS; do printf 'docs/%s.md ' "$d"; done) $COMMON $META \
   -M title="Associative Hash for Ordered Sequences" \
   -M subtitle="seqhash: specification, security analysis, design, and history" \
   -M author=infogulch -M date="$VERSION" \
-  --toc --toc-depth=2  \
+  --toc --toc-depth=2 --include-before-body=scripts/pdf-toc-break.typ \
   -o "$OUT/seqhash-$VERSION.pdf"
 
 ls -l "$OUT"
