@@ -54,10 +54,10 @@ fn common_data_for_2to1_recursion() -> CommonCircuitData<F, D> {
     let vk = builder.add_virtual_verifier_data(data.common.config.fri_config.cap_height);
     builder.verify_proof::<C>(&p1, &vk, &data.common);
     builder.verify_proof::<C>(&p2, &vk, &data.common);
-    // Include ConstantGate and range_check gate types used by our cyclic circuit & dummy circuit.
+    // Include ConstantGate and 48-bit range_check gate types used by our cyclic circuit & dummy circuit.
     builder.add_gate(ConstantGate::new(builder.config.num_constants), vec![]);
     let rc_dummy = builder.add_virtual_target();
-    builder.range_check(rc_dummy, 32);
+    builder.range_check(rc_dummy, 48);
     // Leave headroom for PublicInputGate/ConstantGate so degree_bits lands cleanly at CYCLIC_DEGREE_BITS.
     let target_gates = (1 << (CYCLIC_DEGREE_BITS - 1)) + 1;
     while builder.num_gates() < target_gates {
@@ -121,8 +121,8 @@ impl Plonky2Backend {
 
         let chosen_count = builder.select(is_merge, merged_count, one);
         builder.connect(out_count_target, chosen_count);
-        // Bound count < 2^32 so count additions can never wrap modulo Goldilocks p.
-        builder.range_check(out_count_target, 32);
+        // Bound count < 2^48 so valid merged counts (2^48 + 2^48 < p) can never wrap mod Goldilocks p.
+        builder.range_check(out_count_target, 48);
 
         // Conditionally verify both cyclic child proofs (when is_merge == true; dummy otherwise).
         builder.conditionally_verify_cyclic_proof_or_dummy::<C>(
@@ -210,7 +210,10 @@ impl PcdBackend for Plonky2Backend {
 
         let proof = self.circuit_data.prove(pw)?;
         let stmt = Statement::from_fields(&proof.public_inputs);
-        debug_assert_eq!(stmt, left_stmt.combine(*right_stmt));
+        ensure!(
+            stmt == left_stmt.combine(*right_stmt),
+            "merged proof statement mismatch"
+        );
         Ok((stmt, proof))
     }
 

@@ -117,8 +117,10 @@ impl MatSL2 {
         d: Fp4::ONE,
     };
 
-    /// 3-multiplication, zero-inversion shear-triple bijection into SL(2, F_{p^4}):
+    /// 3-multiplication, zero-inversion shear-triple map into SL(2, F_{p^4}):
     /// `[[1, x], [0, 1]] · [[1, 0], [y, 1]] · [[1, z], [0, 1]]`.
+    /// Bijective on `{y != 0} <-> {c != 0}`; `det == 1` identically even for `y == 0`
+    /// (which occurs with probability `2^{-256}` under Poseidon).
     #[inline]
     pub fn from_shear_triple(x: Fp4, y: Fp4, z: Fp4) -> Self {
         let xy = x.mul(y);
@@ -197,7 +199,10 @@ impl Statement {
     pub fn combine(self, right: Self) -> Self {
         Self {
             digest: self.digest.mul(right.digest),
-            count: self.count + right.count,
+            count: self
+                .count
+                .checked_add(right.count)
+                .expect("statement count overflow"),
         }
     }
 

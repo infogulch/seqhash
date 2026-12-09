@@ -11,7 +11,7 @@ $q \approx 2^{256}$, $\sqrt{q} \approx 2^{128}$).
     3-multiplication shear-triple bijection into $\mathrm{SL}(2, \mathbb{F}_{p^4})$, `count = 1`.
   - Merge case (`is_merge = true`): verifies two child proofs `L` and `R`, enforces
     `digest = L.digest · R.digest` (24 `ExtensionTarget<2>` muls) and `count = L.count + R.count`
-    with a 32-bit range check preventing mod-$p$ count wraparound.
+    with a 48-bit range check preventing mod-$p$ count wraparound.
 - **Elastic `ShardedRope<B>`**: $K$ independent shards supporting `insert`, `delete`, `read`,
   `slice`, `split_shard`, and **zero-root-change `migrate_right`** (`(S_1' · M) · S_2 = S_1' · (M · S_2)`).
 - **$O(1)$ `LightClient`**: holds only `(root.digest, root.count)` (identical to plain linear
