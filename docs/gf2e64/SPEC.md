@@ -1,6 +1,6 @@
 # gf2e64 — Specification
 
-This document specifies `gf2e64`, an associative sequence hash: a monoid homomorphism from byte strings into $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
+This document specifies `gf2e64`, an associative sequence hash: a monoid homomorphism from byte strings into $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$.
 
 **No security proof is offered.** See [SECURITY.md](SECURITY.md) for analysis and [DESIGN.md](DESIGN.md) for intended uses. Implementations that need a general-purpose cryptographic hash should use one (e.g. BLAKE3, SHA-256) alongside or instead of seqhash.
 
@@ -10,7 +10,7 @@ This document specifies `gf2e64`, an associative sequence hash: a monoid homomor
 
 | Parameter | Value |
 |---|---|
-| Field | $\mathbb{F} = \mathbb{F}_{2^{64}} = \mathbb{F}_2[x]/(p(x))$ |
+| Field | $`\mathbb{F} = \mathbb{F}_{2^{64}} = \mathbb{F}_2[x]/(p(x))`$ |
 | Modulus | $p(x) = x^{64} + x^4 + x^3 + x + 1$ (irreducible; checked by Rabin's test in the reference implementation) |
 | Representation | Bit $i$ of a 64-bit word is the coefficient of $x^i$ |
 | Alphabet | Bytes $\lbrace 0,\ldots,255 \rbrace$ |
@@ -22,7 +22,7 @@ This document specifies `gf2e64`, an associative sequence hash: a monoid homomor
 
 ## 2. Hash definition
 
-Fix a public table $M_0,\ldots,M_{255} \in \mathrm{GL}(2,\mathbb{F})$ generated as in §3.
+Fix a public table $`M_0,\ldots,M_{255} \in \mathrm{GL}(2,\mathbb{F})`$ generated as in §3.
 
 For a byte string $b_1 b_2 \ldots b_n$,
 
@@ -68,11 +68,11 @@ blake3.blake3(bytes([b]), derive_key_context="Associative sequence hash 2x2 v1")
 Write $\chi(\lambda) = \lambda^2 + t\lambda + n$ with $t = a+d$ and $n = ad+bc$ (addition in $\mathbb{F}$ is XOR).
 
 - If $t = 0$, then $\chi$ is a square in $\mathbb{F}[\lambda]$ and is **reducible**.
-- If $t \neq 0$, substitute $\lambda = t\cdot u$ to obtain the Artin–Schreier form $u^2 + u + n/t^2$. This is irreducible over $\mathbb{F}_{2^{64}}$ if and only if the absolute trace
+- If $t \neq 0$, substitute $\lambda = t\cdot u$ to obtain the Artin–Schreier form $u^2 + u + n/t^2$. This is irreducible over $`\mathbb{F}_{2^{64}}`$ if and only if the absolute trace
   ```math
   \mathrm{Tr}\left(\frac{n}{t^2}\right) = 1,
   ```
-  where $\mathrm{Tr}(z) = z + z^2 + z^{2^2} + \cdots + z^{2^{63}} \in \mathbb{F}_2$.
+  where $`\mathrm{Tr}(z) = z + z^2 + z^{2^2} + \cdots + z^{2^{63}} \in \mathbb{F}_2`$.
 
 An irreducible characteristic polynomial already forces $\det \neq 0$, so a separate determinant check is redundant; the reference implementation asserts it anyway.
 
@@ -99,7 +99,7 @@ Histogram: `{0:128, 1:61, 2:42, 3:13, 4:7, 5:2, 6:3}`. Any party can re-derive t
 
 ## 4. Serialization
 
-A matrix $\begin{pmatrix} a & b \cr c & d \end{pmatrix}$ serializes as 32 bytes: $a \Vert b \Vert c \Vert d$, each element an 8-byte **little-endian** unsigned integer. The identity serializes as
+A matrix $`\begin{pmatrix} a & b \cr c & d \end{pmatrix}`$ serializes as 32 bytes: $a \Vert b \Vert c \Vert d$, each element an 8-byte **little-endian** unsigned integer. The identity serializes as
 
 ```
 0100000000000000000000000000000000000000000000000100000000000000
@@ -130,7 +130,7 @@ H_{\mathrm{list}}(e_1,\ldots,e_m) = H\bigl(\mathrm{frame}(e_1) \Vert \cdots \Ver
 
 This is **not** Git’s ofs-delta varint (big-endian with a +1 quirk).
 
-Measured (table v1): unframed `["ab","c"]` and `["a","bc"]` both equal $H(\mathtt{abc})$; framed they differ (`71b676bb…` vs `88d248d1…`). Also $H_{\mathrm{list}}([]) \neq H_{\mathrm{list}}([\varepsilon])$.
+Measured (table v1): unframed `["ab","c"]` and `["a","bc"]` both equal $H(\mathtt{abc})$; framed they differ (`71b676bb…` vs `88d248d1…`). Also $`H_{\mathrm{list}}([]) \neq H_{\mathrm{list}}([\varepsilon])`$.
 
 ---
 
@@ -146,7 +146,7 @@ Measured (table v1): unframed `["ab","c"]` and `["a","bc"]` both equal $H(\matht
 | `abc` | `34b7d9ec67f8e8922074b5ba397860d3a7e5a141d532c64c8e09783b04588661` |
 | `hello world` | `14dc24efe9a0c5d5f4a7f21d0165151780b4025e71a1a0db1bef7e8d41ad556d` |
 
-($M_{0x00}$ and $M_{0x61}$ each come from block index 1 of their XOF.)
+($`M_{0x00}`$ and $`M_{0x61}`$ each come from block index 1 of their XOF.)
 
 ---
 
@@ -154,7 +154,7 @@ Measured (table v1): unframed `["ab","c"]` and `["a","bc"]` both equal $H(\matht
 
 ### 7.1 Field and matrix arithmetic
 
-Field multiplication in $\mathbb{F}_{2^{64}}$ is carry-less 64×64 → 128 followed by reduction by $p(x)$. On x86-64 use `PCLMULQDQ`; on AArch64 use `PMULL`. Matrix multiplication is eight field muls and a few XORs.
+Field multiplication in $`\mathbb{F}_{2^{64}}`$ is carry-less 64×64 → 128 followed by reduction by $p(x)$. On x86-64 use `PCLMULQDQ`; on AArch64 use `PMULL`. Matrix multiplication is eight field muls and a few XORs.
 
 ### 7.2 Constant-time (secret inputs)
 
@@ -171,7 +171,7 @@ Once the table is fixed, the algorithm has no data-dependent branches. **Table l
 
 ### Claims (narrow)
 
-- $H$ is a monoid homomorphism $(\lbrace 0,\ldots,255 \rbrace^*, \Vert) \to (\mathrm{GL}(2,\mathbb{F}), \cdot)$.
+- $H$ is a monoid homomorphism $`(\lbrace 0,\ldots,255 \rbrace^*, \Vert) \to (\mathrm{GL}(2,\mathbb{F}), \cdot)`$.
 - The table is reproducible from the public algorithm and domain string.
 - With correct framing, distinct framed lists produce distinct byte strings as input to $H$.
 
@@ -182,10 +182,10 @@ Seqhash table v1 **must not** be treated as providing:
 | Property | Status |
 |---|---|
 | Collision resistance | **No claim.** Best known: $\sim 2^{32}$ short explicit (MT/Petit / central curve); unrestricted succinct repeats **O(1)**; see [SECURITY.md](SECURITY.md). |
-| Preimage / second-preimage | **No claim (broken).** Elementary Bruhat + Borel + $\mathbb{F}_{2^{64}}^*$ DLP gives $\sim 2^{35}$–$2^{37}$ one-time precomp + ms online for explicit $\sim 3$–$4$ KiB preimages, universal relations $H(z)=I$, and chosen-prefix collisions ([SECURITY.md](SECURITY.md) §5.8). |
+| Preimage / second-preimage | **No claim (broken).** Elementary Bruhat + Borel + $`\mathbb{F}_{2^{64}}^*`$ DLP gives $\sim 2^{35}$–$2^{37}$ one-time precomp + ms online for explicit $\sim 3$–$4$ KiB preimages, universal relations $H(z)=I$, and chosen-prefix collisions ([SECURITY.md](SECURITY.md) §5.8). |
 | MAC / PRF security | **No.** The map is a public monoid hom, not a keyed PRF. |
 | Resistance to length extension | **No.** $H(x \Vert y) = H(x) H(y)$ by design. |
-| Binding of opaque partial products | **No.** Given root $R$ and any suffix factor $S$, a prover can solve $P' = R S^{-1} H(R_{\mathrm{leaf}})^{-1} \cdots$ for a forged prefix product. Membership / absence proofs over opaque node products are forgeable without per-node binding proofs. |
+| Binding of opaque partial products | **No.** Given root $R$ and any suffix factor $S$, a prover can solve $`P' = R S^{-1} H(R_{\mathrm{leaf}})^{-1} \cdots`$ for a forged prefix product. Membership / absence proofs over opaque node products are forgeable without per-node binding proofs. |
 | Invertibility safety | Matrices are invertible. From $H(x)$ and $H(xy)$ one recovers $H(y) = H(x)^{-1} H(xy)$. |
 
 ### Mandatory application rules

@@ -8,14 +8,14 @@ raw measurement logs are preserved in git history at commit `966ef10`.
 
 ## 1. Relation to Cayley hashes
 
-Seqhash is a **Cayley hash** (also called a hash from a expander / group walk): the digest is the product of generators along the input word in a non-abelian group—in this case $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
+Seqhash is a **Cayley hash** (also called a hash from a expander / group walk): the digest is the product of generators along the input word in a non-abelian group—in this case $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$.
 
 Related constructions and breaks (cited carefully; this is not an exhaustive survey):
 
 | Work | Notes |
 |---|---|
-| Zémor (early 1990s) | Hashing via walks on $\mathrm{SL}_2$; early instances broken. |
-| Tillich–Zémor (CRYPTO '94) | Product in $\mathrm{SL}_2(\mathbb{F}_{2^n})$ with structured generators built from the indeterminate $X$. |
+| Zémor (early 1990s) | Hashing via walks on $`\mathrm{SL}_2`$; early instances broken. |
+| Tillich–Zémor (CRYPTO '94) | Product in $`\mathrm{SL}_2(\mathbb{F}_{2^n})`$ with structured generators built from the indeterminate $X$. |
 | Grassl, Ilić, Magliveras, Steinwandt (J. Cryptology 2011; ePrint 2009/376) | Practical collisions for Tillich–Zémor: palindromic bit strings of length $2n+2$, found in seconds for parameters of interest. Also hits related Petit et al. proposals (ICECS '08, CT-RSA '09). |
 | Petit et al. | Parameter tweaks and analyses around Tillich–Zémor; later subject to the Grassl et al. attack and to preimage algorithms (Petit, SAC 2010 slides / papers). |
 | LPS / Ramanujan graphs | Lubotzky–Phillips–Sarnak Cayley graphs have been proposed as hash substrates; **unclear to this author** how much of that literature transfers to a random curated $\mathrm{GL}(2,2^{64})$ table—flagged as uncertain. |
@@ -41,7 +41,7 @@ published/measured collision paths against the `gf2e64` table are:
 | Succinct with small expanded length (small $D$) | $\sim 2^{18}$–$2^{20}$ (measured) | Search for smooth identity order; not the unrestricted model |
 | Explicit central / projective, message budget $B$ | $\sim 2q/D$ for $D\approx B/\lvert w\rvert$ | Cost *curve*; §5.4. E.g. $\sim 2^{35}$ at $\le 4$ GiB; $\sim 2^{19}$ at $\sim 2^{48}$ B |
 | Generic short collisions (Mullan–Tsaban) | $\sim 2^{32}$ (literature) | Heuristic; explicit length $\sim 1$ KiB ($O(\log^2 q)$ bytes) |
-| Preimage / second-preimage / $H(z)=I$ / chosen-prefix | $\sim 2^{35}$–$2^{37}$ precomp + ms online | Elementary Bruhat + Borel + $\mathbb{F}_{2^{64}}^*$ DLP (§5.9); explicit length $\sim 3$–$4$ KiB; does not need FPPR |
+| Preimage / second-preimage / $H(z)=I$ / chosen-prefix | $\sim 2^{35}$–$2^{37}$ precomp + ms online | Elementary Bruhat + Borel + $`\mathbb{F}_{2^{64}}^*`$ DLP (§5.9); explicit length $\sim 3$–$4$ KiB; does not need FPPR |
 | Birthday baseline | $\sim 2^{96}$ (PSL/SL scale) | Not $\sim 2^{128}$: det anagrams are free; SL2 collisions lift |
 
 Among trusting peers who never accept succinct repeats and who feed ordinary-length data,
@@ -64,7 +64,7 @@ q^2-1 &= (q-1)(q+1)\quad\text{(nine prime factors; largest }\approx 2^{45.94}\te
 
 Note: $3\cdot 5\cdot 17\cdot 257\cdot 641\cdot 65537 \approx 2^{41.32}$, **not** $2^{32}-1$. ($641$ divides $2^{32}+1$.)
 
-For $M\in\mathrm{GL}(2,\mathbb{F}_q)$:
+For $`M\in\mathrm{GL}(2,\mathbb{F}_q)`$:
 
 | Charpoly type | Order divides | Useful identity |
 |---|---|---|
@@ -73,15 +73,15 @@ For $M\in\mathrm{GL}(2,\mathbb{F}_q)$:
 | Repeated eigenvalue, non-scalar | $2(q-1)$ | — |
 | Scalar | $q-1$ | — |
 
-Discrete logs in $\mathbb{F}_{q^2}^*$ are easy by Pohlig–Hellman (largest factor $\approx 2^{46}$; BSGS cost around $2^{23}$). That alone does not break the hash; it is the tool behind several of the attacks below.
+Discrete logs in $`\mathbb{F}_{q^2}^*`$ are easy by Pohlig–Hellman (largest factor $\approx 2^{46}$; BSGS cost around $2^{23}$). That alone does not break the hash; it is the tool behind several of the attacks below.
 
 **Determinant homomorphism and SL(2).** In characteristic 2 every nonzero field element has a
 unique square root (Frobenius is bijective), so
-$\mathrm{GL}(2,\mathbb{F}_q)=\lbrace sI:s\in\mathbb{F}_q^*\rbrace\cdot\mathrm{SL}(2,\mathbb{F}_q)$
+$`\mathrm{GL}(2,\mathbb{F}_q)=\lbrace sI:s\in\mathbb{F}_q^*\rbrace\cdot\mathrm{SL}(2,\mathbb{F}_q)`$
 with unique $s=\sqrt{\det M}$. Thus $\det\circ H$ is a free abelian component of the digest.
 It is preserved by any reordering that preserves the multiset of per-byte determinants.
-Collisions on this 64-bit projection cost about a birthday on $\mathbb{F}_q^*$ ($\sim 2^{32}$);
-they are **not** full-hash collisions. Table v1.0 keeps the 32-byte $\mathrm{GL}_2$ encoding
+Collisions on this 64-bit projection cost about a birthday on $`\mathbb{F}_q^*`$ ($\sim 2^{32}$);
+they are **not** full-hash collisions. Table v1.0 keeps the 32-byte $`\mathrm{GL}_2`$ encoding
 (four field elements). An SL(2)-normalized 24-byte encoding is a **v2** concern (see §7); it
 would not by itself raise the cost of the attacks in §5.
 
@@ -91,8 +91,8 @@ would not by itself raise the cost of the attacks in §5.
 
 **Plausible strengths (not theorems):**
 
-- Generators are non-triangularizable over $\mathbb{F}_q$ (irreducible charpoly filter).
-- Measured: 0/256 generators share an $\mathbb{F}$-rational invariant line; 0 of 32 640 generator pairs commute—so the set is not simultaneously triangularizable over $\mathbb{F}$ (and a single non-commuting pair already obstructs a common eigenline even over $\mathbb{F}_{q^2}$).
+- Generators are non-triangularizable over $`\mathbb{F}_q`$ (irreducible charpoly filter).
+- Measured: 0/256 generators share an $\mathbb{F}$-rational invariant line; 0 of 32 640 generator pairs commute—so the set is not simultaneously triangularizable over $\mathbb{F}$ (and a single non-commuting pair already obstructs a common eigenline even over $`\mathbb{F}_{q^2}`$).
 - Digests of all 65 793 strings of length $\le 2$ are distinct (measured).
 - **Table hygiene (measured, v1.0):** 0 of 32 640 generator pairs commute; no nonempty word of
   length $\le 6$ hashes to $I$ (girth $>6$; exhaustive meet-in-the-middle on length-$\le 3$
@@ -104,7 +104,7 @@ would not by itself raise the cost of the attacks in §5.
 
 - Full malleability / length extension: $H(x \Vert y) = H(x)H(y)$.
 - Invertibility: $H(y)=H(x)^{-1}H(xy)$.
-- Smooth order of $\mathrm{GL}(2,\mathbb{F}_q)$ subgroups → order attacks (§5).
+- Smooth order of $`\mathrm{GL}(2,\mathbb{F}_q)`$ subgroups → order attacks (§5).
 - Opaque partial products do not bind (§DESIGN.md).
 
 **Filter consequences (measured).** An irreducible characteristic polynomial already rules out an $\mathbb{F}$-rational eigenline, so a separate global triangularizability / common-invariant-subspace check is unnecessary once every generator passes the per-matrix filter. Among 3000 random products of length 2–16, **1498 (49.9%)** had irreducible charpoly—about the same rate as a random matrix in $\mathrm{GL}(2,q)$. Irreducibility of short products is therefore not a distinguishing property of the table.
@@ -192,7 +192,7 @@ H(w^k \Vert u) = H(u \Vert w^k).
 ```
 
 For a split word the projective order is $\mathrm{ord}(a/b)$ where $a,b$ are the eigenvalues.
-That ratio lies in a subfield isomorphic to $\mathbb{F}_{2^{32}}$ precisely when a cheap
+That ratio lies in a subfield isomorphic to $`\mathbb{F}_{2^{32}}`$ precisely when a cheap
 Frobenius test on $(\mathrm{trace},\det)$ holds. Expected hit rate $\approx 2^{-32}$ per random word.
 
 **Model (projective / central).** If $H(w)^D=\lambda I$, then $H(w^D \Vert u)=H(u \Vert w^D)$ for any $u$.
@@ -200,7 +200,7 @@ For $D$ dividing $q-1$ (split) or $q+1$ (nonsplit), the hit probability per rand
 $D/(2q)$, so work $\approx 2q/D$ and expanded size $\approx D\cdot|w|$ bytes. (Identity order
 $H(w)^D=I$ needs both eigenvalues in a subgroup and is roughly the square of that probability.)
 
-The Frobenius test $t^2/n\in\mathbb{F}_{2^{32}}$ catches projective order dividing $2^{32}-1$ *or*
+The Frobenius test $`t^2/n\in\mathbb{F}_{2^{32}}`$ catches projective order dividing $2^{32}-1$ *or*
 $2^{32}+1$ (combined rate $\approx 2^{-32}$ among random words).
 
 **Measured**
@@ -231,19 +231,19 @@ at rate $274177/(q+1)$. A scalar power already yields a commuting collision; no 
 |---|---|
 | $M^{((q+1)/274177)}$ scalar | Expected $\approx 3.64$ per $\sim 10^6$ nonsplit samples (rate $1/274177$). A hit is already a central collision; see §5.4. |
 | Commuting-word + torus DLP | DLP cheap; probability two random irr words share a torus $\sim 2^{-128}$ (**estimate**). Not cheaper than birthday. |
-| Determinant-only | Anagrams collide for free (det is a homomorphism into $\mathbb{F}_q^*$). Distinct multisets need $\sim 2^{32}$ birthday on the projection; an SL2 collision lifts to GL via $(uv,vu)$. |
-| Birthday | $\sim 2^{96}$ on short strings in $\mathrm{PSL}_2\cong\mathrm{SL}_2$ (**estimate**). Raw $\lvert\mathrm{GL}_2\rvert$ suggests $2^{128}$ but det anagrams and scalar quotient remove that margin. |
+| Determinant-only | Anagrams collide for free (det is a homomorphism into $`\mathbb{F}_q^*`$). Distinct multisets need $\sim 2^{32}$ birthday on the projection; an SL2 collision lifts to GL via $(uv,vu)$. |
+| Birthday | $\sim 2^{96}$ on short strings in $`\mathrm{PSL}_2\cong\mathrm{SL}_2`$ (**estimate**). Raw $`\lvert\mathrm{GL}_2\rvert`$ suggests $2^{128}$ but det anagrams and scalar quotient remove that margin. |
 
 ### 5.6 Generic short-collision algorithms (Mullan–Tsaban / Petit)
 
 Independent of the smooth order of $q\pm 1$, there is a **generic** toolkit for finding short
-collisions in $\mathrm{SL}_2(q)$ (and hence in $\mathrm{GL}_2(q)$ after projecting out scalars)
+collisions in $`\mathrm{SL}_2(q)`$ (and hence in $`\mathrm{GL}_2(q)`$ after projecting out scalars)
 that depends only on the group structure:
 
 | Work | Bound | Link |
 |---|---|---|
 | Mullan & Tsaban, “SL₂ homomorphic hash functions…,” DCC 2016 | Heuristic collisions of length $O(\log q)$ (even $q$) or $O(\log^2 q/\log\log q)$ (odd $q$) in time $O(\sqrt{q})$; reduction under a number-theoretic hypothesis | [ePrint 2013/415](https://eprint.iacr.org/2013/415) |
-| Petit, “Towards factoring in SL(2,𝔽_{2ⁿ}),” DCC 2014; Faugère–Perret–Petit–Renault | Subexponential factoring / preimage algorithms for $\mathrm{SL}_2(\mathbb{F}_{2^n})$, including arbitrary generators | [ePrint 2011/598](https://eprint.iacr.org/2011/598) |
+| Petit, “Towards factoring in SL(2,𝔽_{2ⁿ}),” DCC 2014; Faugère–Perret–Petit–Renault | Subexponential factoring / preimage algorithms for $`\mathrm{SL}_2(\mathbb{F}_{2^n})`$, including arbitrary generators | [ePrint 2011/598](https://eprint.iacr.org/2011/598) |
 
 For $q=2^{64}$ this predicts **$\sim 2^{32}$ work** for short collisions—the same order as §5.4,
 with much shorter messages ($\sim 1$ KiB rather than gigabytes). Phase-1 of the
@@ -256,7 +256,7 @@ apply to this random curated table (§1). The generic SL₂ algorithms do.
 
 ### 5.7 Toy-field scaling (verified by direct hashing)
 
-Same generation recipe over $\mathbb{F}_{2^n}$:
+Same generation recipe over $`\mathbb{F}_{2^n}`$:
 
 | $n$ | Gen min order | Best split order | Order-collision length | Birthday work (exp. $2^{2n}$) |
 |---|---|---|---|---|
@@ -270,20 +270,20 @@ Order-attack lengths track $\sim 2^n$; birthday tracks $2^{2n}$. Extrapolating r
 ### 5.8 Preimages (Bruhat + Borel + DLP, and FPPR / Petit)
 
 **Elementary Bruhat + Borel + DLP preimage break ($\sim 2^{35}$–$2^{37}$ precomp, ms online).**
-Without needing FPPR or Gröbner bases at all, $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$ admits a
+Without needing FPPR or Gröbner bases at all, $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$ admits a
 direct preimage, second-preimage, universal-relation ($H(z)=I$), and chosen-prefix collision
-attack combining Mullan–Tsaban’s Borel step, smooth $\mathbb{F}_{2^{64}}^*$ DLP, and the Bruhat
+attack combining Mullan–Tsaban’s Borel step, smooth $`\mathbb{F}_{2^{64}}^*`$ DLP, and the Bruhat
 decomposition:
 
 1. **One-time table precomputation:** Find $m \approx 100$–$250$ short positive words
-   $`w_1,\ldots,w_m`$ fixing $\infty\in\mathbb{P}^1(\mathbb{F}_{2^{64}})$ (upper-triangular matrices
+   $`w_1,\ldots,w_m`$ fixing $`\infty\in\mathbb{P}^1(\mathbb{F}_{2^{64}})`$ (upper-triangular matrices
    $`H(w_i)=\bigl(\begin{smallmatrix}\alpha_i & * \\ 0 & \beta_i\end{smallmatrix}\bigr)`$) by
    matching $H(u)\cdot\infty = H(v)^{-1}\cdot\infty$. Cost: $\sim \sqrt{m\cdot q}\approx 2^{35}$–$2^{37}$
    with MITM (or $m\sqrt{q}$ memoryless).
-2. **Trivial diagonal DLP:** Compute discrete logs of $`(\alpha_i,\beta_i)`$ in $\mathbb{F}_{2^{64}}^{\times}$
+2. **Trivial diagonal DLP:** Compute discrete logs of $`(\alpha_i,\beta_i)`$ in $`\mathbb{F}_{2^{64}}^{\times}`$
    via Pohlig–Hellman (largest factor $6700417\approx 2^{22.7}$; milliseconds).
 3. **Bruhat factorization $`B_1 M_0 B_2 = T`$:** Fix any generator $`M_0=\bigl(\begin{smallmatrix}a & b \\ c & d\end{smallmatrix}\bigr)`$
-   (every generator has $c\neq 0$). For any target $T$ with $t_{21}\neq 0$ (if $t_{21}=0$, e.g.
+   (every generator has $c\neq 0$). For any target $T$ with $`t_{21}\neq 0`$ (if $`t_{21}=0`$, e.g.
    $T=I$, pick a byte $b_1$, target $`T' = T M_{b_1}^{-1}`$, and append $b_1$), upper-triangular
    $`B_1=\bigl(\begin{smallmatrix}\alpha_1 & x_1 \\ 0 & \beta_1\end{smallmatrix}\bigr)`$ and
    $`B_2=\bigl(\begin{smallmatrix}\alpha_2 & x_2 \\ 0 & \beta_2\end{smallmatrix}\bigr)`$ satisfy
@@ -291,22 +291,22 @@ decomposition:
    independently of $`x_1, x_2`$. Solve a 2D modular subset-sum over the precomputed Borel words
    (CRT / Wagner $k$-tree / LLL; milliseconds) to match those two diagonal equations (accounting
    for the fixed diagonal shift of step 4).
-4. **Match $`x_1, x_2`$ by $\mathbb{F}_2$-linear algebra:** Pick two non-commuting Borel words
+4. **Match $`x_1, x_2`$ by $`\mathbb{F}_2`$-linear algebra:** Pick two non-commuting Borel words
    $`w_1, w_2`$ and set $`u_1 = w_1 w_2`$, $`u_2 = w_2 w_1`$ (identical diagonal $(\alpha,\beta)$, distinct
    top-right entries $`r_1 \neq r_2`$). Appending $`\prod_{i=0}^{63} u_{s_i}`$ multiplies the diagonal
    by fixed $(\alpha^{64},\beta^{64})$ and adds
    $`(r_1+r_2)\beta^{63}\sum_{i:s_i=2}(\alpha/\beta)^i`$ to the top-right entry. When $\alpha/\beta$
-   generates $\mathbb{F}_{2^{64}}$, $`\lbrace (\alpha/\beta)^i \rbrace_{i=0}^{63}`$ is an $\mathbb{F}_2$-basis,
-   so two $64\times 64$ linear solves over $\mathbb{F}_2$ (microseconds) hit the exact required
+   generates $`\mathbb{F}_{2^{64}}`$, $`\lbrace (\alpha/\beta)^i \rbrace_{i=0}^{63}`$ is an $`\mathbb{F}_2`$-basis,
+   so two $64\times 64$ linear solves over $`\mathbb{F}_2`$ (microseconds) hit the exact required
    $`x_1, x_2`$ matching $(1,1)$ and $(2,2)$ of $T$; $(1,2)$ then matches automatically from
-   $\det$ and $t_{21}\neq 0$.
+   $\det$ and $`t_{21}\neq 0`$.
 
 Result: after a single $\sim 2^{35}$–$2^{37}$ precomputation per table, **any** digest $T$
 (including $T=I$ or any $T=H(m)$) can be inverted to an explicit **$\sim 3$–$4$ KiB** byte string
 in milliseconds.
 
 **Asymptotic char-2 factoring (FPPR / Petit).** Independently, published algorithms compute
-polynomial-length factorizations in $\mathrm{SL}(2,\mathbb{F}_{2^n})$ in heuristically
+polynomial-length factorizations in $`\mathrm{SL}(2,\mathbb{F}_{2^n})`$ in heuristically
 subexponential time ([ePrint 2011/598](https://eprint.iacr.org/2011/598)). Treat preimage
 resistance as **broken / no claim**.
 
@@ -325,10 +325,10 @@ The reference Rust implementation indexes the generator table by input byte. Tha
 
 ## 7. Moving past `gf2e64`
 
-1. **Larger binary fields (e.g. $\mathbb{F}_{2^{127}}$, explored in git history)** eliminate
+1. **Larger binary fields (e.g. $`\mathbb{F}_{2^{127}}`$, explored in git history)** eliminate
    short smooth-order collisions, but Mullan–Tsaban still gives $\sim 2^{63.5}$ and sub-second
    char-2 DLP caps Bruhat + Borel preimages at $\sim 2^{66}$–$2^{68}$.
-2. **Prime-field $\mathrm{PSL}(2,\mathbb{F}_p)$ (`fp256`):** See [../fp256/SPEC.md](../fp256/SPEC.md)
+2. **Prime-field $`\mathrm{PSL}(2,\mathbb{F}_p)`$ (`fp256`):** See [../fp256/SPEC.md](../fp256/SPEC.md)
    ($p = 2^{256}-607613$) for a ~128-bit design target avoiding char-2 factoring and smooth orders.
 3. **Direct-product “hedges” are not a security lever** for collision resistance: composing
    per-component collisions (Joux-style) costs about $C_A+C_B$, not $\sqrt{C_A C_B}$.
@@ -343,7 +343,7 @@ Girth hygiene for `gf2e64`: exhaustive evidence supports girth $>6$; CI proves n
 
 1. Collision / second-preimage resistance of the concrete monoid hom, under both explicit-message and succinct-repeat models.
 2. Short unexpected relations among the 256 generators (beyond order attacks on products).
-3. Structure of the subgroup $\langle M_0,\ldots,M_{255}\rangle \le \mathrm{GL}(2,\mathbb{F}_q)$.
+3. Structure of the subgroup $`\langle M_0,\ldots,M_{255}\rangle \le \mathrm{GL}(2,\mathbb{F}_q)`$.
 4. Whether representation-theoretic or lifting-the-exponent style attacks against Cayley hashes adapt to a random curated table.
 5. Tight concrete cost of a full Mullan–Tsaban run against table v1 (bound $\sim 2^{32}$ is from the literature + structural checks; §5.4 gives a measured $2^{32}$ central-order path with long messages).
 6. Parameter recommendations for prime-field constructions — see [../fp256/SPEC.md](../fp256/SPEC.md) and [../WRITEUP.md](../WRITEUP.md).
@@ -355,7 +355,7 @@ Reports of new attacks, tighter bounds, or unbroken parameter choices are welcom
 ## 9. References
 
 - BLAKE3 team, BLAKE3 specification.
-- Tillich & Zémor, “Hashing with $\mathrm{SL}_2$,” CRYPTO '94.
+- Tillich & Zémor, “Hashing with $`\mathrm{SL}_2`$,” CRYPTO '94.
 - Grassl, Ilić, Magliveras, Steinwandt, “Cryptanalysis of the Tillich–Zémor Hash Function,” J. Cryptology 24:148–156 (2011); ePrint 2009/376.
 - Petit et al., Tillich–Zémor parameter papers (ICECS '08, CT-RSA '09) and follow-on preimage work.
 - Mullan & Tsaban, “SL₂ homomorphic hash functions: worst case to average case reduction and short collision search,” Designs, Codes and Cryptography (2016); [ePrint 2013/415](https://eprint.iacr.org/2013/415).

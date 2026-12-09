@@ -44,9 +44,9 @@ ordered logs where `"ab" != "ba"`):
 
 | Construction | Group / field | Digest / proof | Measured speed | Best for |
 |---|---|---|---|---|
-| **[gf2e64](docs/gf2e64/SPEC.md)** | $\mathrm{GL}(2, \mathbb{F}_{2^{64}})$ | 32 B | ~141 MB/s (bytes) | Fast byte-level rope / SumTree fingerprints (trusting peers only) |
-| **[fp256](docs/fp256/SPEC.md)** | $\mathrm{PSL}(2, \mathbb{F}_p)$, $p=2^{256}-607613$ | 128 B | ~666 MB/s (1 KiB elem) / ~7 MB/s (bytes) | ~128-bit prime-field target (avoids char-2 factoring & smooth orders) |
-| **[seqhash-pcd](pcd/README.md)** | $\mathrm{SL}(2, \mathbb{F}_{p^4})$ over Goldilocks + Plonky2 2-to-1 PCD | 143.6 KiB proof (+ VK) | ~2 s/merge, **8.3 ms** verify | Elastic sharded verifiable ropes (zero-root-change migration, no trusted setup) |
+| **[gf2e64](docs/gf2e64/SPEC.md)** | $`\mathrm{GL}(2, \mathbb{F}_{2^{64}})`$ | 32 B | ~141 MB/s (bytes) | Fast byte-level rope / SumTree fingerprints (trusting peers only) |
+| **[fp256](docs/fp256/SPEC.md)** | $`\mathrm{PSL}(2, \mathbb{F}_p)`$, $p=2^{256}-607613$ | 128 B | ~666 MB/s (1 KiB elem) / ~7 MB/s (bytes) | ~128-bit prime-field target (avoids char-2 factoring & smooth orders) |
+| **[seqhash-pcd](pcd/README.md)** | $`\mathrm{SL}(2, \mathbb{F}_{p^4})`$ over Goldilocks + Plonky2 2-to-1 PCD | 143.6 KiB proof (+ VK) | ~2 s/merge, **8.3 ms** verify | Elastic sharded verifiable ropes (zero-root-change migration, no trusted setup) |
 
 *(An intermediate binary-field `gf2e127` prototype is summarized in [docs/WRITEUP.md](docs/WRITEUP.md) and preserved in git history.)*
 
@@ -100,7 +100,7 @@ assert_ne!(hash_list(&[b"ab", b"c"]), hash_list(&[b"a", b"bc"]));
 - **Opaque partial products do not bind:** $O(1)$ algebraic matrix inversion forges bare
   membership, absence, and sorted-insertion proofs in *every* matrix group, including `fp256`.
 - **`gf2e64` is not adversarially collision- or preimage-resistant:** short explicit collisions
-  cost $\sim 2^{32}$ (Mullan–Tsaban), and Bruhat + Borel + $\mathbb{F}_{2^{64}}^{\times}$ DLP gives
+  cost $\sim 2^{32}$ (Mullan–Tsaban), and Bruhat + Borel + $`\mathbb{F}_{2^{64}}^{\times}`$ DLP gives
   explicit $\sim 3$–$4$ KiB preimages, $H(z)=I$ relations, and chosen-prefix collisions in ms after
   $\sim 2^{35}$–$2^{37}$ precomputation; see [docs/gf2e64/SECURITY.md](docs/gf2e64/SECURITY.md).
 - **`fp256`** targets $\sim 2^{128}$ resistance against all known Cayley-hash attacks

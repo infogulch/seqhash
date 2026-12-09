@@ -41,7 +41,7 @@ A rope stores a string as a balanced tree of chunks. Putting a seqhash product i
 
 ### 2.2 Replica sync (range-based set reconciliation)
 
-Two replicas hold sorted key sets in differently shaped trees. They compare range fingerprints $H_{\mathrm{list}}$ over key ranges, subdivide mismatches, and send raw keys when a range is small—Meyer-style range-based set reconciliation (also used in Willow and in Nostr’s Negentropy).
+Two replicas hold sorted key sets in differently shaped trees. They compare range fingerprints $`H_{\mathrm{list}}`$ over key ranges, subdivide mismatches, and send raw keys when a range is small—Meyer-style range-based set reconciliation (also used in Willow and in Nostr’s Negentropy).
 
 Measured on this prototype (100k random 16-byte keys; branching 16; leaf threshold 8; differently seeded treaps):
 
@@ -114,7 +114,7 @@ To insert $25$ at an **unsorted** position—producing the exact valid hash of `
 P' = A \cdot H(p)^{-1}, \qquad S' = H(s)^{-1} \cdot B, \qquad \mathrm{root}' = A \cdot H(25) \cdot B.
 ```
 
-All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out: $P' H(p) H(s) S' = A B = \mathrm{root}$ and $P' H(p) H(25) H(s) S' = A H(25) B$. Because $P'$ and $S'$ are statistically indistinguishable from genuine prefix/suffix matrices in $\mathrm{PSL}(2,\mathbb{F}_p)$, no check on opaque group elements can detect the forgery. Note the distinction between the two kinds of inverse: computing the *algebraic matrix inverse* $M^{-1}$ is $O(1)$ (zero multiplications in $\mathrm{SL}_2$), whereas finding an *explicit preimage* $y$ with $H(y) = H(x)^{-1}$ is $\ge 2^{128}$ in `fp256` (and broken at $\sim 2^{35}$–$2^{37}$ precomp in `gf2e64`). Bare opaque-product checks only need the algebraic inverse.
+All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out: $P' H(p) H(s) S' = A B = \mathrm{root}$ and $P' H(p) H(25) H(s) S' = A H(25) B$. Because $P'$ and $S'$ are statistically indistinguishable from genuine prefix/suffix matrices in $`\mathrm{PSL}(2,\mathbb{F}_p)`$, no check on opaque group elements can detect the forgery. Note the distinction between the two kinds of inverse: computing the *algebraic matrix inverse* $M^{-1}$ is $O(1)$ (zero multiplications in $`\mathrm{SL}_2`$), whereas finding an *explicit preimage* $y$ with $H(y) = H(x)^{-1}$ is $\ge 2^{128}$ in `fp256` (and broken at $\sim 2^{35}$–$2^{37}$ precomp in `gf2e64`). Bare opaque-product checks only need the algebraic inverse.
 
 In a Merkle tree, $H(\mathrm{left} \Vert \mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product. This draws a sharp boundary:
 - **$O(\log N)$ edit work and $O(1)$ tree-agnostic boundary state** (maintaining a canonical digest across insertions/deletions in *any* balanced tree without fixing chunk boundaries): **yes**, this is where seqhash outperforms fixed-chunk Merkle trees and avoids Prolly-tree $O(\log N)$ boundary spines.
@@ -126,7 +126,7 @@ A natural follow-up question is: *if we instead used a compact associative monoi
 
 Under full division/factorization unforgeability, yes—**but no practical fixed-size construction is known**, and finite semigroup theory explains why:
 
-- **Finite groups:** Every element of a finite group has an inverse $A^{-1} = A^{\mathrm{ord}(A)-1}$. Making $A^{-1}$ hard would require a compact, non-abelian, hidden-order group with no efficient inversion algorithm. Every concrete group used in cryptography (matrix groups $\mathrm{GL}_n/\mathrm{SL}_n$, RSA groups $\mathbb{Z}_N^*$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) inverts in $O(1)$ or polynomial time *without* knowing the group order. Only theoretical models (generic groups without an inversion oracle, or indistinguishability obfuscation) avoid this.
+- **Finite groups:** Every element of a finite group has an inverse $A^{-1} = A^{\mathrm{ord}(A)-1}$. Making $A^{-1}$ hard would require a compact, non-abelian, hidden-order group with no efficient inversion algorithm. Every concrete group used in cryptography (matrix groups $`\mathrm{GL}_n/\mathrm{SL}_n`$, RSA groups $`\mathbb{Z}_N^*`$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) inverts in $O(1)$ or polynomial time *without* knowing the group order. Only theoretical models (generic groups without an inversion oracle, or indistinguishability obfuscation) avoid this.
 - **Non-group finite monoids:** By Green’s relations and the **Rees–Suschkewitsch theorem**, any fixed-size monoid of size $\le 2^k$ splits into its group of units (invertible, back to the case above) and strictly non-invertible elements whose products descend irreversibly in rank—just like poncho’s 2021 zero-matrix break over $\mathbb{Z}/256\mathbb{Z}$ ([HISTORY.md](HISTORY.md))—until they collapse into the minimal ideal, which is itself built around a group.
 - **Commutative contrast (RSA accumulators):** RSA accumulators achieve hard division ($e$-th roots $A^{1/e} \bmod N$ under Strong RSA, even though $A^{-1} \bmod N$ is easy), enabling $O(1)$ light-client proofs—but only for **unordered sets** because exponentiation commutes. No compact, associative, *non-commutative* analog of Strong RSA is known.
 
@@ -145,7 +145,7 @@ proof needs to carry depends on whether the sequence is **sorted by key** or **p
   positional rather than key-sorted, commutativity breaks immediately. Here non-commutative
   seqhash is genuinely needed: each internal node proves only `digest = left.digest · right.digest`
   and `count = left.count + right.count` (no comparison gadgets). Over a SNARK’s native ~255-bit
-  prime field $\mathbb{F}_r$, $\mathrm{SL}(2,\mathbb{F}_r)$ multiplication takes just **8 R1CS
+  prime field $`\mathbb{F}_r`$, $`\mathrm{SL}(2,\mathbb{F}_r)`$ multiplication takes just **8 R1CS
   constraints** per combine—and `count` neutralizes smooth-order / succinct-repeat attacks even when
   $r - 1$ is 2-adic smooth for FFTs. A light client holding a plain linear content hash `(H(doc), len)`
   can then verify $O(1)$-size positional reads, slices, inserts, and deletes served from *any*

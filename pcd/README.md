@@ -1,14 +1,14 @@
 # `seqhash-pcd` — Elastic Sharded Verifiable Rope Prototype
 
 Standalone prototype implementing **seqhash + `(digest, count)` 2-to-1 PCD** over Plonky2's native
-Goldilocks quartic extension $\mathbb{F}_{p^4} = \mathbb{F}_p[W]/(W^4 - 7)$ ($p = 2^{64}-2^{32}+1$,
+Goldilocks quartic extension $`\mathbb{F}_{p^4} = \mathbb{F}_p[W]/(W^4 - 7)`$ ($p = 2^{64}-2^{32}+1$,
 $q \approx 2^{256}$, $\sqrt{q} \approx 2^{128}$).
 
 ## Highlights
 
 - **Single cyclic 2-to-1 Plonky2 circuit** (16384 gates, zero trusted setup):
   - Base case (`is_merge = false`): `digest = leaf_matrix(elem)` via 3 Poseidon hashes + the
-    3-multiplication shear-triple bijection into $\mathrm{SL}(2, \mathbb{F}_{p^4})$, `count = 1`.
+    3-multiplication shear-triple bijection into $`\mathrm{SL}(2, \mathbb{F}_{p^4})`$, `count = 1`.
   - Merge case (`is_merge = true`): verifies two child proofs `L` and `R`, enforces
     `digest = L.digest · R.digest` (24 `ExtensionTarget<2>` muls) and `count = L.count + R.count`
     with a 48-bit range check preventing mod-$p$ count wraparound.

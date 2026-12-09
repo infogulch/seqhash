@@ -1,12 +1,12 @@
 # fp256 — Specification
 
-**Status: Experimental.** Prime-field associative sequence hash into $\mathrm{PSL}(2, \mathbb{F}_p)$
+**Status: Experimental.** Prime-field associative sequence hash into $`\mathrm{PSL}(2, \mathbb{F}_p)`$
 targeting $\sim 2^{128}$ resistance against known Cayley-hash attacks.
 
-**Why a 256-bit prime field:** binary-field $\mathrm{SL}_2(\mathbb{F}_{2^n})$ constructions suffer
+**Why a 256-bit prime field:** binary-field $`\mathrm{SL}_2(\mathbb{F}_{2^n})`$ constructions suffer
 both from generic $O(\sqrt{q})$ Mullan–Tsaban Borel collisions *and* from trivial/quasi-polynomial
 characteristic-2 discrete logs (giving an elementary Bruhat + Borel + DLP preimage break at
-$\sim 2^{n/2+\text{small}}$) plus subexponential FPPR/Petit factoring. Moving to $\mathrm{PSL}(2,\mathbb{F}_p)$
+$\sim 2^{n/2+\text{small}}$) plus subexponential FPPR/Petit factoring. Moving to $`\mathrm{PSL}(2,\mathbb{F}_p)`$
 with a 256-bit twin-safe prime eliminates characteristic-2 factoring and pushes Borel collisions and
 Bruhat preimage precomputation to $\ge 2^{128}$.
 
@@ -16,10 +16,10 @@ Bruhat preimage precomputation to $\ge 2^{128}$.
 
 | Parameter | Value |
 |---|---|
-| Field | $\mathbb{F}_p$ with $p = 2^{256} - 607613$ (`0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6ba83`) |
+| Field | $`\mathbb{F}_p`$ with $p = 2^{256} - 607613$ (`0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6ba83`) |
 | Reduction constant | $c = 607613 = \mathtt{0x9457d}$ (20 bits; smallest $c>0$ with $p$, $(p-1)/2$, $(p+1)/12$ all prime) |
 | Representation | 32-byte little-endian unsigned integer in $[0, p-1]$ |
-| Target monoid | $\mathrm{PSL}(2,\mathbb{F}_p) = \mathrm{SL}(2,\mathbb{F}_p)/\lbrace\pm I\rbrace$ under matrix multiplication |
+| Target monoid | $`\mathrm{PSL}(2,\mathbb{F}_p) = \mathrm{SL}(2,\mathbb{F}_p)/\lbrace\pm I\rbrace`$ under matrix multiplication |
 | Output size | **128 bytes** in this draft (4 canonical field elements; 96-byte compressed encoding deferred) |
 | Byte-table domain string | `"Associative sequence hash fp256 draft-1"` (UTF-8, exact) |
 | Element-mode domain string | `"Associative sequence hash fp256 element draft-1"` (UTF-8, exact) |
@@ -30,7 +30,7 @@ Number-theoretic properties (31-base Miller–Rabin + Baillie–PSW strong Lucas
 - $q_1 = (p - 1)/2$ is prime (255 bits).
 - $q_2 = (p + 1)/12$ is prime (253 bits, $\log_2 q_2 \approx 252.4$).
 - Because $p \equiv 3 \pmod 4$, square roots of quadratic residues are $a^{(p+1)/4} \bmod p$.
-- Every non-identity element of the simple group $\mathrm{PSL}(2,\mathbb{F}_p)$ has order in
+- Every non-identity element of the simple group $`\mathrm{PSL}(2,\mathbb{F}_p)`$ has order in
   $\lbrace 2, 3, 6 \rbrace \cup \lbrace q_2, 2q_2, 3q_2, 6q_2 \rbrace \cup \lbrace q_1, p \rbrace$.
 
 ---
@@ -38,27 +38,27 @@ Number-theoretic properties (31-base Miller–Rabin + Baillie–PSW strong Lucas
 ## 2. Modes and hash definitions
 
 `fp256` defines two domain-separated associative modes sharing the same target group
-$\mathrm{PSL}(2,\mathbb{F}_p)$ and canonical serialization. Applications must not mix digests from
+$`\mathrm{PSL}(2,\mathbb{F}_p)`$ and canonical serialization. Applications must not mix digests from
 the two modes in the same protocol domain.
 
 ### 2.1 Byte-level associative hash
 
-Fix the public table $M_0,\ldots,M_{255} \in \mathrm{PSL}(2,\mathbb{F}_p)$ (§3.1). For a byte
-string $b_0\cdots b_{n-1}$:
+Fix the public table $`M_0,\ldots,M_{255} \in \mathrm{PSL}(2,\mathbb{F}_p)`$ (§3.1). For a byte
+string $`b_0\cdots b_{n-1}`$:
 
 ```math
 H(b_0\cdots b_{n-1}) = \pi\left(M_{b_0}\cdots M_{b_{n-1}}\right), \qquad H(\varepsilon) = I,
 ```
 
-where $\pi : \mathrm{SL}(2,\mathbb{F}_p) \to \mathrm{PSL}(2,\mathbb{F}_p)$ is the canonical sign
+where $`\pi : \mathrm{SL}(2,\mathbb{F}_p) \to \mathrm{PSL}(2,\mathbb{F}_p)`$ is the canonical sign
 projection (§4). Since $\pi(\pi(A)\cdot\pi(B)) = \pi(\pm AB) = \pi(AB)$, $H$ is an exact monoid
 homomorphism supporting both right- and left-extension: $H(x \Vert y) = H(x)\cdot H(y)$.
 
 ### 2.2 Element-level associative hash (ordered lists / indexed trees)
 
-For ordered sequences of multi-byte elements $(e_0,\ldots,e_{m-1})$ where mid-byte splitting is not
+For ordered sequences of multi-byte elements $`(e_0,\ldots,e_{m-1})`$ where mid-byte splitting is not
 needed (databases, ordered key-value stores, replica sync, framed lists), each element is mapped
-directly to a uniform matrix in $\mathrm{SL}(2,\mathbb{F}_p)$ via BLAKE3 and the 3-multiplication
+directly to a uniform matrix in $`\mathrm{SL}(2,\mathbb{F}_p)`$ via BLAKE3 and the 3-multiplication
 shear-triple bijection:
 
 1. Compute the BLAKE3 XOF in `derive_key` mode with context
@@ -74,11 +74,11 @@ shear-triple bijection:
    ```
 
 Check: $\det E(e) \equiv 1 \pmod p$ identically, and $(x, y, z) \mapsto E(e)$ is a **bijection**
-onto $\lbrace M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0 \rbrace$ (covering $1 - 1/p$ of the group uniformly;
+onto $`\lbrace M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0 \rbrace`$ (covering $1 - 1/p$ of the group uniformly;
 unique inverse $y = c$, $x = (a - 1)c^{-1}$, $z = (d - 1)c^{-1}$, which automatically satisfies
 $x + z + xyz = (ad - 1)c^{-1} = b$) using only 3 field multiplications and **zero inversions**.
 
-Then for an ordered list $(e_0,\ldots,e_{m-1})$:
+Then for an ordered list $`(e_0,\ldots,e_{m-1})`$:
 
 ```math
 H_{\mathrm{elem}}(e_0,\ldots,e_{m-1}) = \pi\left(E(e_0)\cdots E(e_{m-1})\right).
@@ -95,25 +95,25 @@ to `update_element` / `hash_element` (~150 ns per item, avoiding per-byte matrix
 
 For each byte $b \in \lbrace 0,\ldots,255 \rbrace$:
 
-1. Let $\mathrm{XOF}_b$ be BLAKE3 in `derive_key` mode with key material = the single byte $b$ and
+1. Let $`\mathrm{XOF}_b`$ be BLAKE3 in `derive_key` mode with key material = the single byte $b$ and
    context string `Associative sequence hash fp256 draft-1`.
 2. Read successive **128-byte** blocks as row-major $[[a,b],[c,d]]$, each entry a 32-byte
    little-endian integer. Reject if any entry $\ge p$.
 3. Compute $d = ad - bc \bmod p$. Reject if $d = 0$ or $d$ is not a quadratic residue mod $p$
-   ($d^{(p-1)/2} \not\equiv 1 \pmod p$). Otherwise scale into $\mathrm{SL}(2,\mathbb{F}_p)$:
+   ($d^{(p-1)/2} \not\equiv 1 \pmod p$). Otherwise scale into $`\mathrm{SL}(2,\mathbb{F}_p)`$:
    $s = d^{(p+1)/4} \bmod p$, $M \leftarrow s^{-1} M \pmod p$.
 4. Accept only if $M$'s characteristic polynomial $\lambda^2 - \mathrm{tr}(M)\lambda + 1$ is
-   irreducible over $\mathbb{F}_p$ (Legendre symbol $\left(\frac{\mathrm{tr}(M)^2 - 4}{p}\right) = -1$)
+   irreducible over $`\mathbb{F}_p`$ (Legendre symbol $\left(\frac{\mathrm{tr}(M)^2 - 4}{p}\right) = -1$)
    **and** $M^6 \neq \pm I$ (since nonsplit projective orders divide $(p+1)/2 = 6 q_2$, this
-   guarantees $\mathrm{ord}_{\mathrm{PSL}_2}(M) \ge q_2 \approx 2^{252.4}$).
-5. Store the canonical $\mathrm{PSL}(2,\mathbb{F}_p)$ representative $\pi(M)$.
+   guarantees $`\mathrm{ord}_{\mathrm{PSL}_2}(M) \ge q_2 \approx 2^{252.4}`$).
+5. Store the canonical $`\mathrm{PSL}(2,\mathbb{F}_p)`$ representative $\pi(M)$.
 
 **Published artifact (draft-1):**
 
 - File: `tables/fp256_draft1.bin` (32768 bytes).
 - SHA-256: `4fc72e0a138421c29aa40fa4399f4766f085f6ea7beb1b9c62d5b0bbf56777e1`
 - Maximum accepted block index: **21**.
-- Verified $\mathrm{PSL}(2,\mathbb{F}_p)$ generator order histogram:
+- Verified $`\mathrm{PSL}(2,\mathbb{F}_p)`$ generator order histogram:
   **51** of order $q_2$, **51** of order $2 q_2$, **57** of order $3 q_2$, **97** of order $6 q_2$
   (all $\ge 2^{252.4}$).
 
@@ -134,7 +134,7 @@ For each byte $b \in \lbrace 0,\ldots,255 \rbrace$:
 
 ## 4. Canonical serialization (PSL(2) sign rule)
 
-For $M = \begin{pmatrix}a & b \cr c & d\end{pmatrix} \in \mathrm{SL}(2,\mathbb{F}_p)$:
+For $`M = \begin{pmatrix}a & b \cr c & d\end{pmatrix} \in \mathrm{SL}(2,\mathbb{F}_p)`$:
 
 - Find the first nonzero entry in row-major order $(a, b, c, d)$.
 - If that entry is $> (p - 1)/2$, negate all four entries modulo $p$: $(a,b,c,d) \mapsto (-a,-b,-c,-d) \bmod p$.
@@ -171,8 +171,8 @@ independently verified in Python big-int and Rust:
 | Generic short collisions (Mullan–Tsaban) | $\sim \sqrt{p} = 2^{128}$ |
 | Bruhat + Borel + DLP preimages / $H(z)=I$ / chosen-prefix | $\ge 2^{128}$ (Borel step alone costs $\sim \sqrt{m\cdot p} > 2^{128}$) |
 | Explicit smooth-order / central collisions | Impractical ($\mathrm{ord} \in \lbrace q_1, q_2, \ldots, p \rbrace$, all $\ge 2^{252.4}$, plus trivial orders $\lbrace 2,3,6 \rbrace$ which occur with prob $\approx p^{-2}$) |
-| Characteristic-2 factoring (FPPR / Petit) | **Does not apply** (prime field $\mathbb{F}_p$) |
-| Birthday baseline on $\mathrm{PSL}(2,\mathbb{F}_p)$ | $\sim p^{3/2} = 2^{384}$ |
+| Characteristic-2 factoring (FPPR / Petit) | **Does not apply** (prime field $`\mathbb{F}_p`$) |
+| Birthday baseline on $`\mathrm{PSL}(2,\mathbb{F}_p)`$ | $\sim p^{3/2} = 2^{384}$ |
 
 ### Non-claims (inherent to any group homomorphism)
 
@@ -180,7 +180,7 @@ independently verified in Python big-int and Rust:
 |---|---|
 | Unrestricted succinct repeats $(w,k)$ | **Broken in $O(1)$** in any finite group; verifiers MUST reject succinct repeat inputs. |
 | MAC / PRF / length-extension resistance | **No.** Left- and right-extensible by design. |
-| Opaque partial-product proofs (membership, absence, edit transitions) | **No.** $\mathrm{PSL}_2$ is invertible; verifying edits from an untrusted server requires per-node binding proofs (PCD/ZK) or a content-defined Merkle/Prolly tree ([DESIGN.md](../DESIGN.md) §4). |
+| Opaque partial-product proofs (membership, absence, edit transitions) | **No.** $`\mathrm{PSL}_2`$ is invertible; verifying edits from an untrusted server requires per-node binding proofs (PCD/ZK) or a content-defined Merkle/Prolly tree ([DESIGN.md](../DESIGN.md) §4). |
 | Constant-time secret inputs (byte mode) | **No.** Reference Rust byte loop indexes the 256-entry table by input byte; use oblivious selection if hashing secret data. |
 
 ---
@@ -188,5 +188,5 @@ independently verified in Python big-int and Rust:
 ## 7. Open questions
 
 1. Wire format: keep 128-byte uncompressed form (no inversions on `combine`, 256-bit `det == 1` checksum) vs. 96-byte compressed encoding.
-2. Independent cryptanalysis of random-generator $\mathrm{PSL}(2,\mathbb{F}_p)$ factoring / relations at 256 bits.
+2. Independent cryptanalysis of random-generator $`\mathrm{PSL}(2,\mathbb{F}_p)`$ factoring / relations at 256 bits.
 3. Optional SIMD / assembly (`mulx`/`adcx`/`adox`) 4-limb field kernel for faster byte-mode throughput.
