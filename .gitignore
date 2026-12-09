@@ -1,4 +1,5 @@
 /target/
+/pcd/target/
 /build/
 *.pdf
 .venv/

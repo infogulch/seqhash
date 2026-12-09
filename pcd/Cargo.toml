@@ -1,0 +1,11 @@
+[package]
+name = "seqhash-pcd"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Prototype: elastic sharded verifiable rope using SL(2, F_{p^4}) seqhash + Plonky2 2-to-1 PCD"
+publish = false
+
+[dependencies]
+anyhow = "1"
+plonky2 = "1.1"
