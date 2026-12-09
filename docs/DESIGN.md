@@ -225,7 +225,6 @@ Single-threaded native Rust numbers (`RUSTFLAGS='-C target-cpu=native'`, AMD Ryz
 | Operation | Measured |
 |---|---|
 | `gf2e64` streaming bytes (64 MiB, 4-lane XMM) | **141.4 MB/s** (6.75 ns/byte) |
-| `gf2e127` streaming bytes (64 MiB, 2-lane XMM) | **48.2 MB/s** (19.78 ns/byte) |
 | `fp256` streaming bytes (4 MiB, safe Rust) | **6.7 MB/s** (141.4 ns/byte) |
 | `fp256` element mode (1 KiB records, safe Rust) | **665.6 MB/s** (1.43 ns/byte) |
 | AVL rope ($N=10^6$, 32 B items): `gf2e64` build / insert | **466 ms / 4.15 µs/op** |

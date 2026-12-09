@@ -6,12 +6,11 @@
 //! - duplicate digests among equal-length short words reported as collisions
 //! - length-2 involutions (ab)²=I with ab≠I reported (no self-inverse skip)
 //!
-//! Supports `gf2e64`, `gf2e127`, and `fp256`. `--plant-test` builds broken tables
+//! Supports `gf2e64` and `fp256`. `--plant-test` builds broken tables
 //! and expects failure.
 
 use clap::{Parser, ValueEnum};
 use seqhash::fp256::{self, Mat256};
-use seqhash::gf2e127::{self, Mat127};
 use seqhash::gf2e64::{self, field::F64, Mat64};
 use std::collections::HashMap;
 use std::fs;
@@ -20,7 +19,6 @@ use std::hash::Hash;
 #[derive(Clone, ValueEnum)]
 enum Construction {
     Gf2e64,
-    Gf2e127,
     Fp256,
 }
 
@@ -56,22 +54,6 @@ impl GroupElem for Mat64 {
         self.is_identity()
     }
     fn key(self) -> [u8; 32] {
-        self.to_bytes()
-    }
-}
-
-impl GroupElem for Mat127 {
-    type Key = [u8; 64];
-    fn mul_g(self, other: Self) -> Self {
-        self.mul(other)
-    }
-    fn inv_g(self) -> Self {
-        self.inv_sl2()
-    }
-    fn is_id(self) -> bool {
-        self.is_identity()
-    }
-    fn key(self) -> [u8; 64] {
         self.to_bytes()
     }
 }
@@ -240,19 +222,6 @@ fn load_gf2e64(path: Option<&str>) -> [Mat64; 256] {
     }
 }
 
-fn load_gf2e127(path: Option<&str>) -> [Mat127; 256] {
-    match path {
-        Some(p) => {
-            let raw = fs::read(p).expect("read table");
-            assert!(raw.len() >= 16384);
-            let mut arr = [0u8; 16384];
-            arr.copy_from_slice(&raw[..16384]);
-            gf2e127::table::matrices_from_bytes(&arr)
-        }
-        None => gf2e127::embedded_matrices(),
-    }
-}
-
 fn load_fp256(path: Option<&str>) -> [Mat256; 256] {
     match path {
         Some(p) => {
@@ -305,7 +274,6 @@ fn main() {
     };
     let res = match args.construction {
         Construction::Gf2e64 => check_table(&load_gf2e64(args.table.as_deref()), l),
-        Construction::Gf2e127 => check_table(&load_gf2e127(args.table.as_deref()), l),
         Construction::Fp256 => check_table(&load_fp256(args.table.as_deref()), l),
     };
     match res {

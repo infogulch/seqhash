@@ -1,5 +1,4 @@
 use seqhash::fp256;
-use seqhash::gf2e127;
 use seqhash::gf2e64;
 
 #[test]
@@ -71,55 +70,6 @@ fn gf2e64_associativity_left_right_and_validation() {
     let one_shot = gf2e64::hash(&big);
     let mut streamed = gf2e64::Hasher::new();
     for chunk in big.chunks(31) {
-        streamed.update(chunk);
-    }
-    assert_eq!(streamed.finalize(), one_shot);
-}
-
-#[test]
-fn gf2e127_draft_vectors() {
-    let raw = include_str!("data/gf2e127_vectors.json");
-    let v: serde_json::Value = serde_json::from_str(raw).unwrap();
-    assert_eq!(v["context"], gf2e127::CONTEXT);
-    assert_eq!(v["table_sha256"], gf2e127::TABLE_SHA256);
-    for vec in v["vectors"].as_array().unwrap() {
-        let input = hex::decode(vec["input_hex"].as_str().unwrap()).unwrap();
-        let want = vec["digest_hex"].as_str().unwrap();
-        let got = hex::encode(gf2e127::hash(&input));
-        assert_eq!(got, want, "name={}", vec["name"]);
-    }
-}
-
-#[test]
-fn gf2e127_left_right_and_validation() {
-    let a = b"left-prefix-";
-    let b = b"right-suffix";
-    let full = gf2e127::hash(&[a.as_slice(), b.as_slice()].concat());
-
-    let mut h = gf2e127::Hasher::new();
-    h.update(b);
-    h.prepend(a);
-    assert_eq!(h.finalize(), full);
-
-    let ha = gf2e127::hash(a);
-    let hb = gf2e127::hash(b);
-    assert_eq!(gf2e127::try_combine(&ha, &hb).unwrap(), full);
-
-    // Malformed digest returns Err instead of panicking
-    let mut bad = ha;
-    bad[15] |= 0x80;
-    assert!(gf2e127::try_combine(&bad, &hb).is_err());
-    assert!(gf2e127::try_combine(&[0u8; 64], &hb).is_err());
-
-    // Inverse in SL(2)
-    let ma = gf2e127::Mat127::from_bytes(&ha).unwrap();
-    assert_eq!(ma.mul(ma.inv_sl2()), gf2e127::Mat127::IDENTITY);
-
-    // Large input exercises 2-lane chunking and matches streaming small chunks
-    let big: Vec<u8> = (0..4099).map(|i| (i * 53 + 7) as u8).collect();
-    let one_shot = gf2e127::hash(&big);
-    let mut streamed = gf2e127::Hasher::new();
-    for chunk in big.chunks(37) {
         streamed.update(chunk);
     }
     assert_eq!(streamed.finalize(), one_shot);
