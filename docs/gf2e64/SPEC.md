@@ -2,7 +2,7 @@
 
 This document specifies `gf2e64`, an associative sequence hash: a monoid homomorphism from byte strings into $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$.
 
-**No security proof is offered.** See [SECURITY.md](SECURITY.md) for analysis and [DESIGN.md](DESIGN.md) for intended uses. Implementations that need a general-purpose cryptographic hash should use one (e.g. BLAKE3, SHA-256) alongside or instead of seqhash.
+**No security proof is offered.** See [SECURITY.md](SECURITY.md) for analysis and [DESIGN.md](../DESIGN.md) for intended uses. Implementations that need a general-purpose cryptographic hash should use one (e.g. BLAKE3, SHA-256) alongside or instead of seqhash.
 
 ---
 
@@ -11,7 +11,7 @@ This document specifies `gf2e64`, an associative sequence hash: a monoid homomor
 | Parameter | Value |
 |---|---|
 | Field | $`\mathbb{F} = \mathbb{F}_{2^{64}} = \mathbb{F}_2[x]/(p(x))`$ |
-| Modulus | $p(x) = x^{64} + x^4 + x^3 + x + 1$ (irreducible; checked by Rabin's test in the reference implementation) |
+| Modulus | $p(x) = x^{64} + x^4 + x^3 + x + 1$ (irreducible; verified by Rabin's test) |
 | Representation | Bit $i$ of a 64-bit word is the coefficient of $x^i$ |
 | Alphabet | Bytes $\lbrace 0,\ldots,255 \rbrace$ |
 | Target monoid | $\mathrm{GL}(2,\mathbb{F})$ under matrix multiplication |
@@ -99,7 +99,7 @@ Histogram: `{0:128, 1:61, 2:42, 3:13, 4:7, 5:2, 6:3}`. Any party can re-derive t
 
 ## 4. Serialization
 
-A matrix $`\begin{pmatrix} a & b \cr c & d \end{pmatrix}`$ serializes as 32 bytes: $a \Vert b \Vert c \Vert d$, each element an 8-byte **little-endian** unsigned integer. The identity serializes as
+A matrix $`\begin{pmatrix} a & b \\ c & d \end{pmatrix}`$ serializes as 32 bytes: $a \Vert b \Vert c \Vert d$, each element an 8-byte **little-endian** unsigned integer. The identity serializes as
 
 ```
 0100000000000000000000000000000000000000000000000100000000000000
@@ -182,7 +182,7 @@ Seqhash table v1 **must not** be treated as providing:
 | Property | Status |
 |---|---|
 | Collision resistance | **No claim.** Best known: $\sim 2^{32}$ short explicit (MT/Petit / central curve); unrestricted succinct repeats **O(1)**; see [SECURITY.md](SECURITY.md). |
-| Preimage / second-preimage | **No claim (broken).** Elementary Bruhat + Borel + $`\mathbb{F}_{2^{64}}^*`$ DLP gives $\sim 2^{35}$–$2^{37}$ one-time precomp + ms online for explicit $\sim 3$–$4$ KiB preimages, universal relations $H(z)=I$, and chosen-prefix collisions ([SECURITY.md](SECURITY.md) §5.8). |
+| Preimage / second-preimage | **No claim (broken).** Elementary Bruhat + Borel + $`\mathbb{F}_{2^{64}}^{\times}`$ DLP gives $\sim 2^{35}$–$2^{37}$ one-time precomp + ms online for explicit $\sim 3$–$4$ KiB preimages, universal relations $H(z)=I$, and chosen-prefix collisions (theoretical estimate; see [SECURITY.md](SECURITY.md) §5.8). |
 | MAC / PRF security | **No.** The map is a public monoid hom, not a keyed PRF. |
 | Resistance to length extension | **No.** $H(x \Vert y) = H(x) H(y)$ by design. |
 | Binding of opaque partial products | **No.** Given root $R$ and any suffix factor $S$, a prover can solve $`P' = R S^{-1} H(R_{\mathrm{leaf}})^{-1} \cdots`$ for a forged prefix product. Membership / absence proofs over opaque node products are forgeable without per-node binding proofs. |

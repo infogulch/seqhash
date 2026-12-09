@@ -1,4 +1,4 @@
-> **Superseded — see [../SPEC.md](../SPEC.md).** Historical copy kept for the record; see [../HISTORY.md](../HISTORY.md) for context. Not a current specification and makes no current security claim.
+> **Superseded — see [../WRITEUP.md](../WRITEUP.md).** Historical copy kept for the record; see [../HISTORY.md](../HISTORY.md) for context. Not a current specification and makes no current security claim.
 
 # Merklist early drafts (unpublished)
 

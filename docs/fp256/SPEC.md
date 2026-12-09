@@ -1,14 +1,16 @@
 # fp256 — Specification
 
 **Status: Experimental.** Prime-field associative sequence hash into $`\mathrm{PSL}(2, \mathbb{F}_p)`$
-targeting $\sim 2^{128}$ resistance against known Cayley-hash attacks.
+targeting $\sim 2^{128}$ resistance against known generic Cayley-hash attacks.
 
 **Why a 256-bit prime field:** binary-field $`\mathrm{SL}_2(\mathbb{F}_{2^n})`$ constructions suffer
 both from generic $O(\sqrt{q})$ Mullan–Tsaban Borel collisions *and* from trivial/quasi-polynomial
 characteristic-2 discrete logs (giving an elementary Bruhat + Borel + DLP preimage break at
 $\sim 2^{n/2+\text{small}}$) plus subexponential FPPR/Petit factoring. Moving to $`\mathrm{PSL}(2,\mathbb{F}_p)`$
-with a 256-bit twin-safe prime eliminates characteristic-2 factoring and pushes Borel collisions and
-Bruhat preimage precomputation to $\ge 2^{128}$.
+with a 256-bit twin-safe prime eliminates characteristic-2 factoring and smooth subgroup orders, and
+pushes Borel collisions and the one-time Bruhat+Borel preimage precomputation to $\ge 2^{128}$.
+*(Note: discrete logs in 256-bit $`\mathbb{F}_p^{\times}`$ are still practical via NFS, so the twin-safe
+prime prevents smooth-order attacks rather than post-Borel DLP.)*
 
 ---
 
@@ -24,7 +26,8 @@ Bruhat preimage precomputation to $\ge 2^{128}$.
 | Byte-table domain string | `"Associative sequence hash fp256 draft-1"` (UTF-8, exact) |
 | Element-mode domain string | `"Associative sequence hash fp256 element draft-1"` (UTF-8, exact) |
 
-Number-theoretic properties (31-base Miller–Rabin + Baillie–PSW strong Lucas verified):
+Number-theoretic properties (deterministically verified in `tests/primality.rs` via Pocklington +
+Goldwasser–Kilian/Atkin–Morain ECPP certificates, zero external dependencies):
 
 - $p = 2^{256} - 607613 \equiv 11 \pmod{12}$ is prime (256 bits).
 - $q_1 = (p - 1)/2$ is prime (255 bits).
@@ -43,7 +46,7 @@ the two modes in the same protocol domain.
 
 ### 2.1 Byte-level associative hash
 
-Fix the public table $`M_0,\ldots,M_{255} \in \mathrm{PSL}(2,\mathbb{F}_p)`$ (§3.1). For a byte
+Fix the public table $`M_0,\ldots,M_{255} \in \mathrm{PSL}(2,\mathbb{F}_p)`$ (§3). For a byte
 string $`b_0\cdots b_{n-1}`$:
 
 ```math
@@ -74,7 +77,7 @@ shear-triple bijection:
    ```
 
 Check: $\det E(e) \equiv 1 \pmod p$ identically, and $(x, y, z) \mapsto E(e)$ is a **bijection**
-onto $`\lbrace M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0 \rbrace`$ (covering $1 - 1/p$ of the group uniformly;
+onto $`\lbrace M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0 \rbrace`$ (covering $p/(p+1) = 1 - 1/(p+1)$ of the group uniformly;
 unique inverse $y = c$, $x = (a - 1)c^{-1}$, $z = (d - 1)c^{-1}$, which automatically satisfies
 $x + z + xyz = (ad - 1)c^{-1} = b$) using only 3 field multiplications and **zero inversions**.
 
@@ -84,24 +87,26 @@ Then for an ordered list $`(e_0,\ldots,e_{m-1})`$:
 H_{\mathrm{elem}}(e_0,\ldots,e_{m-1}) = \pi\left(E(e_0)\cdots E(e_{m-1})\right).
 ```
 
-This eliminates explicit length-prefix framing errors and runs at multi-GB/s effective throughput on
-KiB-sized records (1 BLAKE3 + 3 field muls + 1 matmul per element, rather than 1 matmul per byte).
-Applications that already maintain a 32-byte BLAKE3 digest per item may pass those digests directly
-to `update_element` / `hash_element` (~150 ns per item, avoiding per-byte matrix multiplies).
+This eliminates explicit length-prefix framing errors and achieves **~602 MB/s** streaming
+(`update_element`) / **~687 MB/s** (`hash_element`) on 1 KiB records in pure safe Rust (approaching
+BLAKE3 speed on larger multi-KiB records: 1 BLAKE3 + 3 field muls + 1 matmul per element, rather
+than 1 matmul per byte). Applications that already maintain a 32-byte BLAKE3 digest per item may
+pass those digests directly to `hash_element` (**~330 ns/item** measured on 32-byte inputs, avoiding
+per-byte matrix multiplies).
 
 ---
 
 ## 3. Byte-table generation
 
-For each byte $b \in \lbrace 0,\ldots,255 \rbrace$:
+For each byte $k \in \lbrace 0,\ldots,255 \rbrace$:
 
-1. Let $`\mathrm{XOF}_b`$ be BLAKE3 in `derive_key` mode with key material = the single byte $b$ and
+1. Let $`\mathrm{XOF}_k`$ be BLAKE3 in `derive_key` mode with key material = the single byte $k$ and
    context string `Associative sequence hash fp256 draft-1`.
 2. Read successive **128-byte** blocks as row-major $[[a,b],[c,d]]$, each entry a 32-byte
    little-endian integer. Reject if any entry $\ge p$.
-3. Compute $d = ad - bc \bmod p$. Reject if $d = 0$ or $d$ is not a quadratic residue mod $p$
-   ($d^{(p-1)/2} \not\equiv 1 \pmod p$). Otherwise scale into $`\mathrm{SL}(2,\mathbb{F}_p)`$:
-   $s = d^{(p+1)/4} \bmod p$, $M \leftarrow s^{-1} M \pmod p$.
+3. Compute $\Delta = ad - bc \bmod p$. Reject if $\Delta = 0$ or $\Delta$ is not a quadratic residue mod $p$
+   ($\Delta^{(p-1)/2} \not\equiv 1 \pmod p$). Otherwise scale into $`\mathrm{SL}(2,\mathbb{F}_p)`$:
+   $s = \Delta^{(p+1)/4} \bmod p$, $M \leftarrow s^{-1} M \pmod p$.
 4. Accept only if $M$'s characteristic polynomial $\lambda^2 - \mathrm{tr}(M)\lambda + 1$ is
    irreducible over $`\mathbb{F}_p`$ (Legendre symbol $\left(\frac{\mathrm{tr}(M)^2 - 4}{p}\right) = -1$)
    **and** $M^6 \neq \pm I$ (since nonsplit projective orders divide $(p+1)/2 = 6 q_2$, this
@@ -134,7 +139,7 @@ For each byte $b \in \lbrace 0,\ldots,255 \rbrace$:
 
 ## 4. Canonical serialization (PSL(2) sign rule)
 
-For $`M = \begin{pmatrix}a & b \cr c & d\end{pmatrix} \in \mathrm{SL}(2,\mathbb{F}_p)`$:
+For $`M = \begin{pmatrix}a & b \\ c & d\end{pmatrix} \in \mathrm{SL}(2,\mathbb{F}_p)`$:
 
 - Find the first nonzero entry in row-major order $(a, b, c, d)$.
 - If that entry is $> (p - 1)/2$, negate all four entries modulo $p$: $(a,b,c,d) \mapsto (-a,-b,-c,-d) \bmod p$.
@@ -147,10 +152,13 @@ Strict parsers MUST reject any digest where:
 
 ---
 
-## 5. Test vectors (draft-1, byte mode)
+## 5. Test vectors (draft-1)
 
-Context: `Associative sequence hash fp256 draft-1`. Digests are 256 hex chars (128 bytes),
-independently verified in Python big-int and Rust:
+Digests are 256 hex chars (128 bytes), verified in `tests/vectors.rs`:
+
+### 5.1 Byte mode
+
+Context: `Associative sequence hash fp256 draft-1` (independently verified in Python big-int and Rust):
 
 | Input | Digest (hex) |
 |---|---|
@@ -160,6 +168,18 @@ independently verified in Python big-int and Rust:
 | `abc` | `6e18bf9da252882c08e191b6d362885dec353b595aaf9bf8563ecdf6ca6e1c558a4876bc46c84589d9b0fa5df4091e4eabe48ac51b57d3752494c3525904c91c895fb1bbcd47b0855de0992d9bfb7a04c27221b8662c2649d967a1a6468216e60a81e9c297cc7f6349e938692a5a2d16ad648a2dc64ec23a0c387f3d73c2966c` |
 | `hello world` | `17c2906db768b1d80b80c803fd4004b87e5b379bbc9f6741707a7727c8935970204b09ec4c9439a56e88122ab54f8126911938abf601fbde53a34e4159a1ba0fa73126765bf7b3592d4b40dd03cfa80e51d2b33ffd87b5379aac7d4d09879cf67d4cef32a65bd01f0682eb9de48b0ec45c9f02becb7131950a3538a31b5bcc92` |
 
+### 5.2 Element mode
+
+Context: `Associative sequence hash fp256 element draft-1`:
+
+| Call | Digest (hex) |
+|---|---|
+| `hash_element(b"")` | `0858b80688f09d65ad4c7e411bbbbafa4a2737be1ada79b8f5bd715707c5de28a800e15a6a2eccdb4ffe00b59683f4e9f845dfef2f2fc20ab7eb649ce1e7da4508d6ca1201029c74fc7eabd53f3c11b78be00d1d24ea2fb2b987dfa096ae3cce6ab3c4fb2c0e517af5c587e6dfff55addf5d9a5d59060093ea7be6d74b381e27` |
+| `hash_element(b"abc")` | `93ebac5d447d49e949b1f491256b210fd0c0355ccda31893bda9f0b9712cd54228675ffda55060f4f9da369cb365266b742c1f90480aeb719e96d1ebaa94c138176773a850b0999d2182e1c3600ac730b5327be5a43a74ab32fa2b46ca294e137afedf79f7e918092b67c1e2235e3a36936dfa5ec5ba516f8f58dde652970c51` |
+| `hash_element(b"hello world")` | `eba5bc7ce5c0369a417c9704d15d80a961ff8e168da5db76e98774be7777c11559796d66a93bf366b1c3085328fa8138678718a7b137db431d664fc2ae421b944d2af2f132445888e0cc925e17e221a0279af6157a586a0ab9f5e116abb6f6a52d48abd9b8182a82f44b958bd9eeb18cac7bdeff215cc6d8bad69d759288f7b2` |
+| `hash_list(&[])` | `0100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000` |
+| `hash_list(&[b"alpha", b"beta", b"gamma"])` | `f25e2184b0c879684022434bf8f57b0173840b0335e0a85e91460e8ef171623b40ab293ebf8bca8cb5188f9f10dd9fb4cad28b76031e31abfe0af225764abcad12ffbe15e9e71b593377320f978cbcc0a5eb5a22c64c5db3142504d025f0800d3e414dbb7563bbfc25b5df9b42713f4a4a4640e7bde24f14164b0e0a3b5326de` |
+
 ---
 
 ## 6. Security targets and non-claims
@@ -168,11 +188,11 @@ independently verified in Python big-int and Rust:
 
 | Property | Target / best known attack |
 |---|---|
-| Generic short collisions (Mullan–Tsaban) | $\sim \sqrt{p} = 2^{128}$ |
-| Bruhat + Borel + DLP preimages / $H(z)=I$ / chosen-prefix | $\ge 2^{128}$ (Borel step alone costs $\sim \sqrt{m\cdot p} > 2^{128}$) |
-| Explicit smooth-order / central collisions | Impractical ($\mathrm{ord} \in \lbrace q_1, q_2, \ldots, p \rbrace$, all $\ge 2^{252.4}$, plus trivial orders $\lbrace 2,3,6 \rbrace$ which occur with prob $\approx p^{-2}$) |
+| Generic short collisions (Mullan–Tsaban) | $\sim \sqrt{p} = 2^{128}$ (classical); $\sim p^{1/3} \approx 2^{85}$ (quantum BHT on $`\mathbb{P}^1(\mathbb{F}_p)`$) |
+| Bruhat + Borel + DLP preimages / $H(z)=I$ / chosen-prefix | $\ge 2^{128}$ **one-time precomputation** amortized across all targets (Borel step costs $\sim \sqrt{m\cdot p} > 2^{128}$; 256-bit $`\mathbb{F}_p^{\times}`$ DLP is practical via NFS, so the twin-safe prime stops smooth orders rather than post-Borel DLP) |
+| Explicit smooth-order / central collisions | Impractical ($\mathrm{ord} \in \lbrace q_1, q_2, \ldots, p \rbrace$, all $\ge 2^{252.4}$, plus trivial orders $\lbrace 2,3,6 \rbrace$ which occur with prob $5/(p+1) \approx 2^{-253.7}$) |
 | Characteristic-2 factoring (FPPR / Petit) | **Does not apply** (prime field $`\mathbb{F}_p`$) |
-| Birthday baseline on $`\mathrm{PSL}(2,\mathbb{F}_p)`$ | $\sim p^{3/2} = 2^{384}$ |
+| Birthday baseline on $`\mathrm{PSL}(2,\mathbb{F}_p)`$ | $\sim p^{3/2} = 2^{384}$ (in **element mode**, single-element collisions on $>64$-byte inputs are capped at $2^{128}$ by BLAKE3's 256-bit internal chaining value before `finalize_xof()` expands to 96 bytes) |
 
 ### Non-claims (inherent to any group homomorphism)
 
@@ -180,7 +200,7 @@ independently verified in Python big-int and Rust:
 |---|---|
 | Unrestricted succinct repeats $(w,k)$ | **Broken in $O(1)$** in any finite group; verifiers MUST reject succinct repeat inputs. |
 | MAC / PRF / length-extension resistance | **No.** Left- and right-extensible by design. |
-| Opaque partial-product proofs (membership, absence, edit transitions) | **No.** $`\mathrm{PSL}_2`$ is invertible; verifying edits from an untrusted server requires per-node binding proofs (PCD/ZK) or a content-defined Merkle/Prolly tree ([DESIGN.md](../DESIGN.md) §4). |
+| Opaque partial-product proofs (membership, absence, edit transitions) | **No.** $`\mathrm{PSL}_2`$ is invertible; verifying edits from an untrusted server requires per-node binding proofs (PCD, e.g. PLONK+FRI — note `seqhash-pcd` uses `zero_knowledge = false`) or a content-defined Merkle/Prolly tree ([DESIGN.md](../DESIGN.md) §4). |
 | Constant-time secret inputs (byte mode) | **No.** Reference Rust byte loop indexes the 256-entry table by input byte; use oblivious selection if hashing secret data. |
 
 ---

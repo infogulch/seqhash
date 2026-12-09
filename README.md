@@ -26,7 +26,8 @@ ordered logs where `"ab" != "ba"`):
    Bare matrix products cannot authenticate edits or membership because $O(1)$ matrix inversion
    forges opaque prefixes/suffixes (see [docs/DESIGN.md](docs/DESIGN.md#4-verifiability-and-proofs)).
    Layering recursive Proof-Carrying Data over `(digest, count)` lets a light client holding a plain
-   linear content hash `(H(doc), len)` verify $O(1)$-in-$N$ positional reads, slices, inserts, and
+   linear content hash `(H(doc), len)` (over the sequence of fixed leaf elements/chunks) plus the
+   fixed circuit verifier key verify $O(1)$-in-$N$ positional reads, slices, inserts, and
    deletes—while allowing shards to rebalance and migrate subtrees with **zero change to the global
    root**.
 
@@ -35,34 +36,40 @@ ordered logs where `"ab" != "ba"`):
 | Data model | Trust model | Prefer |
 |---|---|---|
 | **Sorted set / KV map** | Trusting peers | **ECMH / LtHash** (commutative; key order is implied by the set) |
-| **Sorted set / KV map** | Untrusted server | **Prolly tree / Merkle Search Tree** (no SNARKs) or **ECMH + sortedness PCD** (32 B digest, provably CR under DLP/SIS) |
+| **Sorted set / KV map** | Untrusted server | **Prolly tree / Merkle Search Tree** (no SNARKs), **ECMH + sortedness PCD** (32 B digest, provably CR under DLP in ROM), or **LtHash + PCD** (KB-sized digest, post-quantum SIS) |
 | **Positional sequence** (rope, array, log) | Trusting peers | **seqhash** (`gf2e64` for raw byte speed; `fp256` element mode for ~128-bit target) |
-| **Positional sequence** (rope, array, log) | Untrusted server, canonical root | **seqhash + `(digest, count)` PCD** (`pcd/` prototype) |
+| **Positional sequence** (rope, array, log) | Untrusted server, canonical root (content-defined splits OK) | **Positional Prolly / FastCDC BLAKE3 `(hash, count)` rope** (zero SNARKs, canonical history-independent 32 B root, ~1–2 KiB / ~10 µs proofs, est.) |
+| **Positional sequence** (rope, array, log) | Untrusted server, canonical root (arbitrary splits / flat-hash equality) | **seqhash + `(digest, count)` PCD** (`pcd/` prototype: content-independent splits, no periodic-byte CDC cascades, root equals flat `linear_hash`) |
 | **General cryptographic hash / MAC** | Any | **BLAKE3 / SHA-2 / HMAC** — not seqhash |
 
 ## Constructions
 
 | Construction | Group / field | Digest / proof | Measured speed | Best for |
 |---|---|---|---|---|
-| **[gf2e64](docs/gf2e64/SPEC.md)** | $`\mathrm{GL}(2, \mathbb{F}_{2^{64}})`$ | 32 B | ~141 MB/s (bytes) | Fast byte-level rope / SumTree fingerprints (trusting peers only) |
-| **[fp256](docs/fp256/SPEC.md)** | $`\mathrm{PSL}(2, \mathbb{F}_p)`$, $p=2^{256}-607613$ | 128 B | ~666 MB/s (1 KiB elem) / ~7 MB/s (bytes) | ~128-bit prime-field target (avoids char-2 factoring & smooth orders) |
-| **[seqhash-pcd](pcd/README.md)** | $`\mathrm{SL}(2, \mathbb{F}_{p^4})`$ over Goldilocks + Plonky2 2-to-1 PCD | 143.6 KiB proof (+ VK) | ~2 s/merge, **8.3 ms** verify | Elastic sharded verifiable ropes (zero-root-change migration, no trusted setup) |
+| **[gf2e64](docs/gf2e64/SPEC.md)** | $`\mathrm{GL}(2, \mathbb{F}_{2^{64}})`$ | 32 B | ~129 MB/s (bytes) | Fast byte-level rope / SumTree fingerprints (trusting peers only) |
+| **[fp256](docs/fp256/SPEC.md)** *(experimental draft)* | $`\mathrm{PSL}(2, \mathbb{F}_p)`$, $p=2^{256}-607613$ | 128 B | ~602–687 MB/s (1 KiB elem) / ~6.5 MB/s (bytes) | ~128-bit prime-field target (avoids char-2 factoring & smooth orders) |
+| **[seqhash-pcd](pcd/README.md)** *(experimental prototype)* | $`\mathrm{SL}(2, \mathbb{F}_{p^4})`$ over Goldilocks + Plonky2 2-to-1 PCD (~100-bit conjectured, non-ZK) | 136 B statement (128 B + 8 B count) + fixed VK; 143.6 KiB proof | ~2.4 s/merge (Rayon), **10.4 ms** verify | Elastic sharded verifiable ropes (content-independent splits, zero-root-change migration, no trusted setup) |
 
-*(An intermediate binary-field `gf2e127` prototype is summarized in [docs/WRITEUP.md](docs/WRITEUP.md) and preserved in git history.)*
+*(An intermediate binary-field `gf2e127` prototype is summarized in [docs/WRITEUP.md](docs/WRITEUP.md) and preserved in git history at commit `966ef10`.)*
 
 ## Quick start (Rust)
+
+*(This repository is unpublished / `publish = false`; clone and run directly with Cargo.)*
 
 ```bash
 cargo test
 cargo run --release --bin seqhash-hygiene -- gf2e64 -L 4
 cargo run --release --bin seqhash-hygiene -- fp256 -L 4
 cargo run --release --bin seqhash-hygiene -- gf2e64 --plant-test
+cargo run --release --bin seqhash-hygiene -- fp256 --plant-test
 RUSTFLAGS='-C target-cpu=native' cargo run --release --bin seqhash-bench
 RUSTFLAGS='-C target-cpu=native' cargo run --release --example bench_merkle_rope
 
-# Standalone Plonky2 PCD sharded rope prototype (requires nightly or RUSTC_BOOTSTRAP=1)
-RUSTC_BOOTSTRAP=1 cargo test --release --manifest-path pcd/Cargo.toml
-RUSTC_BOOTSTRAP=1 cargo run --release --manifest-path pcd/Cargo.toml --example demo
+# Standalone Plonky2 PCD sharded rope prototype (requires nightly; RUSTC_BOOTSTRAP=1 fallback on stable)
+cargo +nightly test --release --manifest-path pcd/Cargo.toml
+cargo +nightly run --release --manifest-path pcd/Cargo.toml --example demo
+# Fallback on stable toolchains:
+# RUSTC_BOOTSTRAP=1 cargo test --release --manifest-path pcd/Cargo.toml
 ```
 
 Byte-level left/right extension (`gf2e64`):
@@ -95,16 +102,30 @@ assert_ne!(hash_list(&[b"ab", b"c"]), hash_list(&[b"a", b"bc"]));
 
 - **No formal security proof and no MAC claims.**
 - **Finite-order repeat collisions:** in any finite group, $H(w^r) = H(\varepsilon)$ for
-  $r = \mathrm{ord}(H(w))$. Security relies on $r$ exceeding feasible message length, so verifiers
-  must reject compressed/DAG repeats `(w, k)` (which reach $w^r$ in $O(\log r)$ work).
+  $r = \mathrm{ord}(H(w))$. Bare verifiers must reject compressed/DAG repeats `(w, k)` (which reach
+  $w^r$ in $O(\log r)$ work). In `seqhash-pcd`, `prove_merge` *does* permit $O(\log k)$
+  DAG-squaring proofs of genuine repeated sequences $(H(w^k), k)$ up to `count < 2^48` (so `count`
+  does not prove $O(\text{count})$ work or uncompressed storage), while binding `(digest, count)`
+  with `count < 2^48` prevents empty-word order-wrap collisions.
 - **Opaque partial products do not bind:** $O(1)$ algebraic matrix inversion forges bare
   membership, absence, and sorted-insertion proofs in *every* matrix group, including `fp256`.
 - **`gf2e64` is not adversarially collision- or preimage-resistant:** short explicit collisions
-  cost $\sim 2^{32}$ (Mullan–Tsaban), and Bruhat + Borel + $`\mathbb{F}_{2^{64}}^{\times}`$ DLP gives
-  explicit $\sim 3$–$4$ KiB preimages, $H(z)=I$ relations, and chosen-prefix collisions in ms after
-  $\sim 2^{35}$–$2^{37}$ precomputation; see [docs/gf2e64/SECURITY.md](docs/gf2e64/SECURITY.md).
-- **`fp256`** targets $\sim 2^{128}$ resistance against all known Cayley-hash attacks
-  ([docs/fp256/SPEC.md](docs/fp256/SPEC.md)).
+  cost $\sim 2^{32}$ (Mullan–Tsaban, theoretical estimate), and Bruhat + Borel +
+  $`\mathbb{F}_{2^{64}}^{\times}`$ DLP gives explicit $\sim 3$–$4$ KiB preimages, $H(z)=I$
+  relations, and chosen-prefix collisions in ms after $\sim 2^{35}$–$2^{37}$ precomputation
+  (theoretical estimate, not implemented; see [docs/gf2e64/SECURITY.md](docs/gf2e64/SECURITY.md)).
+- **`fp256` (experimental draft)** targets $\sim 2^{128}$ resistance against known generic
+  Cayley-hash attacks ([docs/fp256/SPEC.md](docs/fp256/SPEC.md)). Note that the $\sim 2^{128}$
+  Bruhat+Borel preimage bound is a **one-time precomputation** amortized across all targets,
+  256-bit $`\mathbb{F}_p^{\times}`$ DLP is practical via NFS (the twin-safe prime stops smooth
+  orders rather than post-Borel DLP), and quantum BHT search on $`\mathbb{P}^1(\mathbb{F}_p)`$
+  costs $\sim p^{1/3} \approx 2^{85}$.
+- **`seqhash-pcd` (`pcd/` experimental prototype)** uses Plonky2's `standard_recursion_config()`,
+  giving **~100-bit conjectured PLONK+FRI soundness** with **`zero_knowledge = false` (non-ZK)**,
+  which caps end-to-end security below the $\sim 2^{128}$ algebraic target of
+  $`\mathrm{SL}(2, \mathbb{F}_{p^4})`$. $`\mathbb{F}_{p^4}^{\times}`$ is 53-bit smooth
+  ($\sim 2^{26.4}$ DLP) with Borel search targeting $\sim 2^{128}$ and `count < 2^48`; see
+  [pcd/README.md](pcd/README.md).
 
 ## Documentation
 
@@ -128,7 +149,7 @@ assert_ne!(hash_list(&[b"ab", b"c"]), hash_list(&[b"a", b"bc"]));
 | `pcd/` | Standalone Plonky2 2-to-1 cyclic PCD sharded verifiable rope prototype |
 | `docs/` | Technical writeup, design docs, and specifications |
 
-*(Historical C/Python cryptanalysis harnesses and the intermediate `gf2e127` prototype are preserved in git history.)*
+*(Historical C/Python cryptanalysis harnesses and the intermediate `gf2e127` prototype are preserved in git history at commit `966ef10`.)*
 
 ## License
 

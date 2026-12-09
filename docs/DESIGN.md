@@ -2,7 +2,7 @@
 
 How to use **seqhash** as a shape-independent fingerprint of ordered data, where it fits, and where it does not.
 
-Read [gf2e64/SPEC.md](gf2e64/SPEC.md) for the bit-level definition and [gf2e64/SECURITY.md](gf2e64/SECURITY.md) before any adversarial use. The short form “seqhash” and the prose name “associative sequence hash” refer to the same construction.
+Read [WRITEUP.md](WRITEUP.md) for the full report and trade-offs, [gf2e64/SPEC.md](gf2e64/SPEC.md) / [gf2e64/SECURITY.md](gf2e64/SECURITY.md) for the fast non-adversarial binary-field construction, [fp256/SPEC.md](fp256/SPEC.md) for the experimental prime-field draft, and [../pcd/README.md](../pcd/README.md) for the standalone Plonky2 PCD prototype. The short form “seqhash” and the prose name “associative sequence hash” refer to this family of constructions.
 
 ---
 
@@ -12,13 +12,13 @@ Matrix multiplication is associative, so for any parenthesization of a product o
 
 ```mermaid
 flowchart TB
-  R["root = L · leaf · R"]
-  R --> L["left subtree product"]
-  R --> leaf["H(frame(e_i))"]
-  R --> Rt["right subtree product"]
+  Root["root = L · leaf · Rt"]
+  Root --> L["left subtree product"]
+  Root --> leaf["H(frame(e_i))"]
+  Root --> Rt["right subtree product"]
 ```
 
-- **Canonical root.** Two trees that hold the same sequence in the same order, whatever their shapes or insertion histories, have the same root digest. Measured: three treaps of 3000 framed elements (sequential appends / random-order inserts / concat of 12 pieces) had heights 24/24/27 and root-left sizes 2290/165/996, yet identical roots equal to the flat left-to-right product.
+- **Canonical root.** Two trees that hold the same sequence in the same order, whatever their shapes or insertion histories, have the same root digest. Measured on an earlier treap prototype *(archived at commit `966ef10`)*: three treaps of 3000 framed elements (sequential appends / random-order inserts / concat of 12 pieces) had heights 24/24/27 and root-left sizes 2290/165/996, yet identical roots equal to the flat left-to-right product.
 - **Edits in $O(\log N)$.** Insert, delete, split, concat, and rotations recompute $O(\log N)$ node products.
 - **Range hash.** The product of any contiguous segment is available in $O(\log N)$ by combining $O(\log N)$ stored node products (or one split + read + merge).
 - **Split / join.** Associativity makes split-at-index and concat natural.
@@ -35,7 +35,7 @@ A Merkle tree over fixed-size chunks also updates in $O(\log N)$, but its root d
 
 A rope stores a string as a balanced tree of chunks. Putting a seqhash product in each node yields a running digest after mid-string edits in $O(\log N)$, without agreeing on chunk boundaries with a peer.
 
-**Zed** (the editor by [Zed Industries](https://zed.dev)) uses a structure called **SumTree**: a copy-on-write B+ tree whose leaves hold items and whose every node stores a **Summary**—anything that forms a monoid under `add_summary` (`zed-sum-tree` / in-tree `sum_tree` crate). Zed’s rope is a SumTree of text chunks; summaries currently track things like length and newline counts so the editor can seek in $O(\log N)$. Seqhash fits as **one more summary component**: each chunk contributes $H(\mathrm{frame}(\mathrm{chunk}))$ (or $H(\mathrm{chunk})$ if chunking is itself the framing), and internal nodes multiply child digests. This document does not claim Zed has adopted seqhash; it only notes the API match.
+**Zed** (the editor by [Zed Industries](https://zed.dev)) uses a structure called **SumTree**: a copy-on-write B+ tree whose leaves hold items and whose every node stores a **Summary**—anything that forms a monoid under `add_summary` (`zed-sum-tree` / in-tree `sum_tree` crate). Zed’s rope is a SumTree of text chunks; summaries currently track things like length and newline counts so the editor can seek in $O(\log N)$. Seqhash fits as **one more summary component**: each chunk contributes raw byte-mode $H(\mathrm{chunk})$ when you want a chunk-boundary-independent digest of the logical byte string ($H(\text{"he"})\cdot H(\text{"llo"}) = H(\text{"hello"})$)—or framed $H(\mathrm{frame}(\mathrm{chunk}))$ / `fp256::hash_element(chunk)` if chunk boundaries are themselves semantically meaningful—and internal nodes multiply child digests. This document does not claim Zed has adopted seqhash; it only notes the API match.
 
 **Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$ hits $I$ at $k = \mathrm{ord}(M_b)$, a succinct repeat bypasses the physical length barrier that keeps finite-order collisions unreachable ([SECURITY §5.3](gf2e64/SECURITY.md#53-smooth-order--succinct-collisions-the-real-dent)). Verifiers must enforce explicit length bounds well below reachable element orders and reject unexpanded repeat / DAG nodes.
 
@@ -43,7 +43,7 @@ A rope stores a string as a balanced tree of chunks. Putting a seqhash product i
 
 Two replicas hold sorted key sets in differently shaped trees. They compare range fingerprints $`H_{\mathrm{list}}`$ over key ranges, subdivide mismatches, and send raw keys when a range is small—Meyer-style range-based set reconciliation (also used in Willow and in Nostr’s Negentropy).
 
-Measured on this prototype (100k random 16-byte keys; branching 16; leaf threshold 8; differently seeded treaps):
+Measured on an earlier Python treap prototype *(archived at commit `966ef10`)* (100k random 16-byte keys; branching 16; leaf threshold 8; differently seeded treaps):
 
 | Difference | Rounds | Fingerprints | Keys sent | Exact? |
 |---|---|---|---|---|
@@ -114,7 +114,7 @@ To insert $25$ at an **unsorted** position—producing the exact valid hash of `
 P' = A \cdot H(p)^{-1}, \qquad S' = H(s)^{-1} \cdot B, \qquad \mathrm{root}' = A \cdot H(25) \cdot B.
 ```
 
-All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out: $P' H(p) H(s) S' = A B = \mathrm{root}$ and $P' H(p) H(25) H(s) S' = A H(25) B$. Because $P'$ and $S'$ are statistically indistinguishable from genuine prefix/suffix matrices in $`\mathrm{PSL}(2,\mathbb{F}_p)`$, no check on opaque group elements can detect the forgery. Note the distinction between the two kinds of inverse: computing the *algebraic matrix inverse* $M^{-1}$ is $O(1)$ (zero multiplications in $`\mathrm{SL}_2`$), whereas finding an *explicit preimage* $y$ with $H(y) = H(x)^{-1}$ is $\ge 2^{128}$ in `fp256` (and broken at $\sim 2^{35}$–$2^{37}$ precomp in `gf2e64`). Bare opaque-product checks only need the algebraic inverse.
+All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out: $P' H(p) H(s) S' = A B = \mathrm{root}$ and $P' H(p) H(25) H(s) S' = A H(25) B$. Because $P'$ and $S'$ are statistically indistinguishable from genuine prefix/suffix matrices in $`\mathrm{PSL}(2,\mathbb{F}_p)`$, no check on opaque group elements can detect the forgery. Note the distinction between the two kinds of inverse: computing the *algebraic matrix inverse* $M^{-1}$ is $O(1)$ (zero multiplications in $`\mathrm{SL}_2`$), whereas finding an *explicit preimage* $y$ with $H(y) = H(x)^{-1}$ is targeted at $\sim 2^{128}$ in `fp256` (as a one-time Borel precomputation amortized across targets; see [fp256/SPEC.md](fp256/SPEC.md) §6) and broken at $\sim 2^{35}$–$2^{37}$ precomp (theoretical estimate) in `gf2e64`. Bare opaque-product checks only need the algebraic inverse.
 
 In a Merkle tree, $H(\mathrm{left} \Vert \mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product. This draws a sharp boundary:
 - **$O(\log N)$ edit work and $O(1)$ tree-agnostic boundary state** (maintaining a canonical digest across insertions/deletions in *any* balanced tree without fixing chunk boundaries): **yes**, this is where seqhash outperforms fixed-chunk Merkle trees and avoids Prolly-tree $O(\log N)$ boundary spines.
@@ -126,8 +126,8 @@ A natural follow-up question is: *if we instead used a compact associative monoi
 
 Under full division/factorization unforgeability, yes—**but no practical fixed-size construction is known**, and finite semigroup theory explains why:
 
-- **Finite groups:** Every element of a finite group has an inverse $A^{-1} = A^{\mathrm{ord}(A)-1}$. Making $A^{-1}$ hard would require a compact, non-abelian, hidden-order group with no efficient inversion algorithm. Every concrete group used in cryptography (matrix groups $`\mathrm{GL}_n/\mathrm{SL}_n`$, RSA groups $`\mathbb{Z}_N^*`$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) inverts in $O(1)$ or polynomial time *without* knowing the group order. Only theoretical models (generic groups without an inversion oracle, or indistinguishability obfuscation) avoid this.
-- **Non-group finite monoids:** By Green’s relations and the **Rees–Suschkewitsch theorem**, any fixed-size monoid of size $\le 2^k$ splits into its group of units (invertible, back to the case above) and strictly non-invertible elements whose products descend irreversibly in rank—just like poncho’s 2021 zero-matrix break over $\mathbb{Z}/256\mathbb{Z}$ ([HISTORY.md](HISTORY.md))—until they collapse into the minimal ideal, which is itself built around a group.
+- **Finite groups:** Every element of a finite group has an inverse $A^{-1} = A^{\mathrm{ord}(A)-1}$. Making $A^{-1}$ hard would require a compact, non-abelian, hidden-order group with no efficient inversion algorithm. Every concrete group used in cryptography (matrix groups $`\mathrm{GL}_n/\mathrm{SL}_n`$, RSA groups $`\mathbb{Z}_N^{\times}`$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) inverts in $O(1)$ or polynomial time *without* knowing the group order. Only theoretical models (generic groups without an inversion oracle, or indistinguishability obfuscation) avoid this.
+- **Non-group finite monoids:** By Green’s relations and the **Rees–Suschkewitsch theorem**, any fixed-size monoid of size $\le 2^k$ splits into its group of units (invertible, back to the case above) and non-units whose products descend in Green’s $\mathcal{J}$-order until stabilizing in a regular $\mathcal{J}$-class (for example, collapsing to a zero ideal as in poncho’s 2021 break over $\mathbb{Z}/256\mathbb{Z}$ ([HISTORY.md](HISTORY.md)), or hitting an idempotent $e^n = e$), whose Rees-matrix structure over a maximal subgroup $H_e$ again permits efficient division whenever $H_e$ has efficient inversion.
 - **Commutative contrast (RSA accumulators):** RSA accumulators achieve hard division ($e$-th roots $A^{1/e} \bmod N$ under Strong RSA, even though $A^{-1} \bmod N$ is easy), enabling $O(1)$ light-client proofs—but only for **unordered sets** because exponentiation commutes. No compact, associative, *non-commutative* analog of Strong RSA is known.
 
 ### 4.2 Per-node proofs (proof-carrying data)
@@ -139,8 +139,10 @@ proof needs to carry depends on whether the sequence is **sorted by key** or **p
   (`left.max < right.min`), the set of elements uniquely determines the order. A **commutative**
   set hash (ECMH or LtHash) then strictly dominates seqhash inside the PCD: same canonical
   shape-independent root, same $O(1)$ split/merge/insert/delete/rank/range-count proofs, smaller
-  digests (32 B for ECMH), fewer constraints (~3–6 EC-add constraints), and provable security under
-  DLP or SIS.
+  digests (32 B for ECMH), fewer combine constraints in a curve-native SNARK (~3–6 EC-add
+  constraints per merge, excluding per-leaf hash-to-curve; non-native EC arithmetic in a Goldilocks
+  PLONK+FRI system like Plonky2 is much heavier), and provable security under DLP in the
+  random-oracle model (or post-quantum SIS for KB-sized LtHash).
 - **Unsorted positional sequences (ropes, arrays, logs — `(digest, count)` only):** Where order is
   positional rather than key-sorted, commutativity breaks immediately. Here non-commutative
   seqhash is genuinely needed: each internal node proves only `digest = left.digest · right.digest`
@@ -167,8 +169,8 @@ The exact capabilities that **seqhash + `(digest, count)` PCD** adds over a plai
    merging leaves `root.digest` bit-identical—servers never prove rotations, differently shaped
    ropes converge to the same root, and the tree root equals the plain linear left-to-right hash
    `H(doc)`.
-2. **$O(1)$ light-client verification:** The client verifies 2 folded proofs `(P, S)` for
-   `insert`/`delete` or 3 proofs `(P, M, S)` for `read`/`slice` (constant size and time,
+2. **$O(1)$ light-client verification:** The client verifies at most 2 folded proofs `(P, S)` for
+   `read`/`insert`/`delete` or at most 3 proofs `(P, M, S)` for `slice` (constant size and time,
    independent of $N$), while the server does $O(\log N)$ update/folding work.
 
 #### 4.2.2 Elastic sharded proving (zero-root-change rebalancing)
@@ -213,34 +215,35 @@ Seqhash’s niche versus these is not “better absence proofs.” It is **canon
 
 - Lists of variable-length blobs: varint length prefix ([SPEC §5](gf2e64/SPEC.md#5-element-framing-lists-and-sequences-of-blobs)).
 - Rows in a table: encode each row with a deterministic schema codec, then frame.
-- Text ropes: either hash chunk bytes directly (chunk boundaries become part of the *sequence of chunks*, not of the character string—peers must share chunking) or hash the character sequence with a leaf per character/rune (expensive) or per fixed-size block of the logical string (block boundaries defined in string index space, not rope shape).
+- Text ropes: hashing raw chunk bytes directly in byte mode (`gf2e64` or `fp256` byte mode) makes the digest **independent of chunk boundaries** because $H(\text{"he"})\cdot H(\text{"llo"}) = H(\text{"hello"})$; peers with arbitrary chunkings converge to the exact same digest of the logical byte string. Conversely, framing each chunk (`H(frame(chunk))`) or using element mode (`fp256::hash_element(chunk)`) makes chunk boundaries part of the digest (giving tree-shape independence over fixed chunk boundaries, not arbitrary re-chunking).
 - Always document whether the digest is over logical content or over a particular chunking.
 
 ---
 
 ## 6. Performance (measured in Rust)
 
-Single-threaded native Rust numbers (`RUSTFLAGS='-C target-cpu=native'`, AMD Ryzen 7 7840U, PCLMULQDQ present), from `seqhash-bench`, `examples/bench_merkle_rope.rs`, and `pcd/examples/demo.rs`:
+Single-threaded native Rust numbers (`RUSTFLAGS='-C target-cpu=native'`, AMD Ryzen 7 7840U, PCLMULQDQ present) from `seqhash-bench` and `examples/bench_merkle_rope.rs`, plus **Rayon-multithreaded** Plonky2 proving from `pcd/examples/demo.rs`:
 
 | Operation | Measured |
 |---|---|
-| `gf2e64` streaming bytes (64 MiB, 4-lane XMM) | **141.4 MB/s** (6.75 ns/byte) |
-| `fp256` streaming bytes (4 MiB, safe Rust) | **6.7 MB/s** (141.4 ns/byte) |
-| `fp256` element mode (1 KiB records, safe Rust) | **665.6 MB/s** (1.43 ns/byte) |
-| AVL rope ($N=10^6$, 32 B items): `gf2e64` build / insert | **466 ms / 4.15 µs/op** |
-| AVL rope ($N=10^6$, 32 B items): `fp256` elem build / insert | **970 ms / 7.17 µs/op** |
-| Baseline BLAKE3 Merkle rope ($N=10^6$): build / insert / verify | **438 ms / 7.07 µs / 5.1–8.4 µs** (850 B proof) |
-| `seqhash-pcd` (Plonky2 16,384-gate 2-to-1 cyclic): leaf / merge / verify | **2.09 s / 1.97 s / 8.3 ms** (143.6 KiB proof) |
+| `gf2e64` streaming bytes (64 MiB, 4-lane XMM) | **128.7 MB/s** (7.41 ns/byte) |
+| `fp256` streaming bytes (4 MiB, safe Rust) | **6.5 MB/s** (145.71 ns/byte) |
+| `fp256` element mode (1 KiB records, safe Rust) | **601.9 MB/s** streaming (`update_element`) / **687.2 MB/s** (`hash_element`, 1.42 µs/item); **330.1 ns/item** on 32 B items |
+| AVL rope ($N=10^6$, 32 B items): `gf2e64` build / insert | **502.5 ms / 4.52 µs/op** |
+| AVL rope ($N=10^6$, 32 B items): `fp256` elem build / insert | **1.20 s / 7.13 µs/op** |
+| Baseline BLAKE3 Merkle rope ($N=10^6$, one-shot `blake3::hash`): build / insert / verify | **429.5 ms / 7.62 µs / 3.63 µs (read) – 9.30 µs (insert)** (850 B read / 870 B insert proof) |
+| `seqhash-pcd` (Plonky2 16,384-gate 2-to-1 cyclic, Rayon, ~100-bit non-ZK): leaf / merge / verify | **2.58 s / 2.42 s / 10.4 ms** (143.6 KiB proof) |
 
-Notice that for trusting-peer AVL inserts at $N=10^6$, `fp256` element mode (**7.17 µs**) matches a plain BLAKE3 Merkle rope (**7.07 µs**) while delivering canonical, rotation-invariant roots. See [WRITEUP.md](WRITEUP.md) §6 for full discussion of trade-offs.
+In the $N=10^6$ pointer-chasing functional AVL benchmark, LLC misses and allocation overhead dominate both `fp256` (**7.13 µs**) and BLAKE3 (**7.62 µs**) per-insert times, while `build` reflects raw hashing cost (**429.5 ms** vs. **1.20 s**). See [WRITEUP.md](WRITEUP.md) §6 for full trade-offs, including Positional Prolly / FastCDC BLAKE3 ropes.
 
 ---
 
 ## 7. Design checklist
 
-Table v1.0 hygiene (measured; see [gf2e64/SECURITY.md](gf2e64/SECURITY.md) §4): no commuting generator
+`gf2e64` table v1.0 hygiene (measured; see [gf2e64/SECURITY.md](gf2e64/SECURITY.md) §4): no commuting generator
 pairs, girth $>6$. These are necessary sanity checks, not a collision-resistance argument.
-Adversarial collision cost is about $2^{32}$ for short messages ([gf2e64/SECURITY.md](gf2e64/SECURITY.md) §2).
+For `gf2e64`, adversarial collision cost is about $2^{32}$ for short messages ([gf2e64/SECURITY.md](gf2e64/SECURITY.md) §2);
+for `fp256` targets and caveats see [fp256/SPEC.md](fp256/SPEC.md) §6.
 
 1. Use seqhash among trusting peers, or behind a conventional hash.
 2. Frame variable-length elements.

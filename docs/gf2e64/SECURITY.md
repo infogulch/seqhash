@@ -8,7 +8,7 @@ raw measurement logs are preserved in git history at commit `966ef10`.
 
 ## 1. Relation to Cayley hashes
 
-Seqhash is a **Cayley hash** (also called a hash from a expander / group walk): the digest is the product of generators along the input word in a non-abelian group—in this case $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$.
+Seqhash is a **Cayley hash** (also called a hash from an expander / group walk): the digest is the product of generators along the input word in a non-abelian group—in this case $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$.
 
 Related constructions and breaks (cited carefully; this is not an exhaustive survey):
 
@@ -40,8 +40,8 @@ published/measured collision paths against the `gf2e64` table are:
 | Unrestricted succinct repeats $(w,k)$ | **$O(1)$** | Every split word has $H(w)^{q-1}=I$; §5.3. Forbid in verifiers. |
 | Succinct with small expanded length (small $D$) | $\sim 2^{18}$–$2^{20}$ (measured) | Search for smooth identity order; not the unrestricted model |
 | Explicit central / projective, message budget $B$ | $\sim 2q/D$ for $D\approx B/\lvert w\rvert$ | Cost *curve*; §5.4. E.g. $\sim 2^{35}$ at $\le 4$ GiB; $\sim 2^{19}$ at $\sim 2^{48}$ B |
-| Generic short collisions (Mullan–Tsaban) | $\sim 2^{32}$ (literature) | Heuristic; explicit length $\sim 1$ KiB ($O(\log^2 q)$ bytes) |
-| Preimage / second-preimage / $H(z)=I$ / chosen-prefix | $\sim 2^{35}$–$2^{37}$ precomp + ms online | Elementary Bruhat + Borel + $`\mathbb{F}_{2^{64}}^*`$ DLP (§5.9); explicit length $\sim 3$–$4$ KiB; does not need FPPR |
+| Generic short collisions (Mullan–Tsaban) | $\sim 2^{32}$ (literature; estimate) | Heuristic; explicit length $\sim 1$ KiB ($O(\log^2 q)$ bytes); full $2^{32}$ run not executed here (§5.6) |
+| Preimage / second-preimage / $H(z)=I$ / chosen-prefix | $\sim 2^{35}$–$2^{37}$ precomp + ms online (estimate) | Elementary Bruhat + Borel + $`\mathbb{F}_{2^{64}}^{\times}`$ DLP (theoretical estimate, not implemented; §5.8); explicit length $\sim 3$–$4$ KiB; does not need FPPR |
 | Birthday baseline | $\sim 2^{96}$ (PSL/SL scale) | Not $\sim 2^{128}$: det anagrams are free; SL2 collisions lift |
 
 Among trusting peers who never accept succinct repeats and who feed ordinary-length data,
@@ -73,16 +73,16 @@ For $`M\in\mathrm{GL}(2,\mathbb{F}_q)`$:
 | Repeated eigenvalue, non-scalar | $2(q-1)$ | — |
 | Scalar | $q-1$ | — |
 
-Discrete logs in $`\mathbb{F}_{q^2}^*`$ are easy by Pohlig–Hellman (largest factor $\approx 2^{46}$; BSGS cost around $2^{23}$). That alone does not break the hash; it is the tool behind several of the attacks below.
+Discrete logs in $`\mathbb{F}_{q^2}^{\times}`$ are easy by Pohlig–Hellman (largest factor $\approx 2^{46}$; BSGS cost around $2^{23}$). That alone does not break the hash; it is the tool behind several of the attacks below.
 
 **Determinant homomorphism and SL(2).** In characteristic 2 every nonzero field element has a
 unique square root (Frobenius is bijective), so
-$`\mathrm{GL}(2,\mathbb{F}_q)=\lbrace sI:s\in\mathbb{F}_q^*\rbrace\cdot\mathrm{SL}(2,\mathbb{F}_q)`$
+$`\mathrm{GL}(2,\mathbb{F}_q)=\lbrace sI:s\in\mathbb{F}_q^{\times}\rbrace\cdot\mathrm{SL}(2,\mathbb{F}_q)`$
 with unique $s=\sqrt{\det M}$. Thus $\det\circ H$ is a free abelian component of the digest.
 It is preserved by any reordering that preserves the multiset of per-byte determinants.
-Collisions on this 64-bit projection cost about a birthday on $`\mathbb{F}_q^*`$ ($\sim 2^{32}$);
+Collisions on this 64-bit projection cost about a birthday on $`\mathbb{F}_q^{\times}`$ ($\sim 2^{32}$);
 they are **not** full-hash collisions. Table v1.0 keeps the 32-byte $`\mathrm{GL}_2`$ encoding
-(four field elements). An SL(2)-normalized 24-byte encoding is a **v2** concern (see §7); it
+(four field elements). An SL(2)-normalized 24-byte encoding would save 8 bytes per digest, but
 would not by itself raise the cost of the attacks in §5.
 
 ---
@@ -97,7 +97,7 @@ would not by itself raise the cost of the attacks in §5.
 - **Table hygiene (measured, v1.0):** 0 of 32 640 generator pairs commute; no nonempty word of
   length $\le 6$ hashes to $I$ (girth $>6$; exhaustive meet-in-the-middle on length-$\le 3$
   products). Checked in CI up to length 4 by `seqhash-hygiene`; length 6 verified offline
-  (`research/historical/v2-draft-archive/girth.c`). These properties rule out trivial short relations; they do **not**
+  (`research/historical/v2-draft-archive/girth.c`, archived at commit `966ef10`). These properties rule out trivial short relations; they do **not**
   stop the product-level attacks of §5.
 
 **Hard weaknesses (design or measured):**
@@ -105,7 +105,7 @@ would not by itself raise the cost of the attacks in §5.
 - Full malleability / length extension: $H(x \Vert y) = H(x)H(y)$.
 - Invertibility: $H(y)=H(x)^{-1}H(xy)$.
 - Smooth order of $`\mathrm{GL}(2,\mathbb{F}_q)`$ subgroups → order attacks (§5).
-- Opaque partial products do not bind (§DESIGN.md).
+- Opaque partial products do not bind ([DESIGN.md §4.1](../DESIGN.md#41-opaque-partial-products-do-not-bind)).
 
 **Filter consequences (measured).** An irreducible characteristic polynomial already rules out an $\mathbb{F}$-rational eigenline, so a separate global triangularizability / common-invariant-subspace check is unnecessary once every generator passes the per-matrix filter. Among 3000 random products of length 2–16, **1498 (49.9%)** had irreducible charpoly—about the same rate as a random matrix in $\mathrm{GL}(2,q)$. Irreducibility of short products is therefore not a distinguishing property of the table.
 
@@ -113,7 +113,7 @@ would not by itself raise the cost of the attacks in §5.
 
 ## 5. Attack results (table v1, measured unless marked estimate)
 
-Full writeup: `attacks/DLOG_ANALYSIS.md`.
+Full writeup: `attacks/DLOG_ANALYSIS.md` *(archived at commit `966ef10`)*.
 
 ### 5.1 Generator orders
 
@@ -151,7 +151,7 @@ Model (**estimate**): a random word is split with probability $\approx 1/2$; the
 | $(q-1)/65537$ | 48 | $2^{33}$ | $2^{48}$ bytes |
 | $(q-1)/(3\cdot 257)$ | 54.41 | $2^{20.2}$ | $2^{54.4}$ bytes |
 
-Under an expanded-message budget (**estimates** from `attacks/results_cost.txt`):
+Under an expanded-message budget (**estimates** from `attacks/results_cost.txt`, archived at commit `966ef10`):
 
 | Expanded msg $\le$ | Work $\approx$ |
 |---|---|
@@ -205,7 +205,7 @@ $2^{32}+1$ (combined rate $\approx 2^{-32}$ among random words).
 
 **Measured**
 
-- Length-5 search (`research/historical/central_count5.c`): **7 hits in $2^{35}$ trials** (expected $8.0$).
+- Length-5 search (`research/historical/v2-draft-archive/central_count5.c`, archived at commit `966ef10`): **7 hits in $2^{35}$ trials** (expected $8.0$).
 - Length-4 example: $w=\mathtt{f01a96bc}$ has projective order $2^{32}-1$.
   Verified: $H(w)^{2^{32}-1}=\mathtt{0x2eccc73605b0e12f}\cdot I$. Expanded length
   $4\cdot(2^{32}-1)+|u|=2^{34}-4+|u|$ bytes $\approx$ **16 GiB** (not 8 GiB).
@@ -231,7 +231,7 @@ at rate $274177/(q+1)$. A scalar power already yields a commuting collision; no 
 |---|---|
 | $M^{((q+1)/274177)}$ scalar | Expected $\approx 3.64$ per $\sim 10^6$ nonsplit samples (rate $1/274177$). A hit is already a central collision; see §5.4. |
 | Commuting-word + torus DLP | DLP cheap; probability two random irr words share a torus $\sim 2^{-128}$ (**estimate**). Not cheaper than birthday. |
-| Determinant-only | Anagrams collide for free (det is a homomorphism into $`\mathbb{F}_q^*`$). Distinct multisets need $\sim 2^{32}$ birthday on the projection; an SL2 collision lifts to GL via $(uv,vu)$. |
+| Determinant-only | Anagrams collide for free (det is a homomorphism into $`\mathbb{F}_q^{\times}`$). Distinct multisets need $\sim 2^{32}$ birthday on the projection; an SL2 collision lifts to GL via $(uv,vu)$. |
 | Birthday | $\sim 2^{96}$ on short strings in $`\mathrm{PSL}_2\cong\mathrm{SL}_2`$ (**estimate**). Raw $`\lvert\mathrm{GL}_2\rvert`$ suggests $2^{128}$ but det anagrams and scalar quotient remove that margin. |
 
 ### 5.6 Generic short-collision algorithms (Mullan–Tsaban / Petit)
@@ -243,12 +243,12 @@ that depends only on the group structure:
 | Work | Bound | Link |
 |---|---|---|
 | Mullan & Tsaban, “SL₂ homomorphic hash functions…,” DCC 2016 | Heuristic collisions of length $O(\log q)$ (even $q$) or $O(\log^2 q/\log\log q)$ (odd $q$) in time $O(\sqrt{q})$; reduction under a number-theoretic hypothesis | [ePrint 2013/415](https://eprint.iacr.org/2013/415) |
-| Petit, “Towards factoring in SL(2,𝔽_{2ⁿ}),” DCC 2014; Faugère–Perret–Petit–Renault | Subexponential factoring / preimage algorithms for $`\mathrm{SL}_2(\mathbb{F}_{2^n})`$, including arbitrary generators | [ePrint 2011/598](https://eprint.iacr.org/2011/598) |
+| Petit, “Towards factoring in $`\mathrm{SL}(2,\mathbb{F}_{2^n})`$,” DCC 2014; Faugère–Perret–Petit–Renault | Subexponential factoring / preimage algorithms for $`\mathrm{SL}_2(\mathbb{F}_{2^n})`$, including arbitrary generators | [ePrint 2011/598](https://eprint.iacr.org/2011/598) |
 
-For $q=2^{64}$ this predicts **$\sim 2^{32}$ work** for short collisions—the same order as §5.4,
+For $q=2^{64}$ this predicts **$\sim 2^{32}$ work** for short collisions (**theoretical estimate**)—the same order as §5.4,
 with much shorter messages ($\sim 1$ KiB rather than gigabytes). Phase-1 of the
 Mullan–Tsaban meet-in-the-middle (landing in a Borel subgroup) was checked structurally on a
-toy field in `research/historical/v2-draft-archive/`; a full $2^{32}$ run against table v1 was not completed here.
+toy field in `research/historical/v2-draft-archive/` *(archived at commit `966ef10`)*; a full $2^{32}$ run against table v1 was not completed here.
 **Treat $\sim 2^{32}$ as the adversarial collision bound for short explicit messages.**
 
 Tillich–Zémor / Grassl et al. attacks that exploit *algebraic* generators in $X$ do **not**
@@ -269,10 +269,10 @@ Order-attack lengths track $\sim 2^n$; birthday tracks $2^{2n}$. Extrapolating r
 
 ### 5.8 Preimages (Bruhat + Borel + DLP, and FPPR / Petit)
 
-**Elementary Bruhat + Borel + DLP preimage break ($\sim 2^{35}$–$2^{37}$ precomp, ms online).**
+**Elementary Bruhat + Borel + DLP preimage break ($\sim 2^{35}$–$2^{37}$ precomp, ms online — *theoretical estimate, not implemented or run*).**
 Without needing FPPR or Gröbner bases at all, $`\mathrm{GL}(2,\mathbb{F}_{2^{64}})`$ admits a
 direct preimage, second-preimage, universal-relation ($H(z)=I$), and chosen-prefix collision
-attack combining Mullan–Tsaban’s Borel step, smooth $`\mathbb{F}_{2^{64}}^*`$ DLP, and the Bruhat
+attack combining Mullan–Tsaban’s Borel step, smooth $`\mathbb{F}_{2^{64}}^{\times}`$ DLP, and the Bruhat
 decomposition:
 
 1. **One-time table precomputation:** Find $m \approx 100$–$250$ short positive words
@@ -301,7 +301,7 @@ decomposition:
    $`x_1, x_2`$ matching $(1,1)$ and $(2,2)$ of $T$; $(1,2)$ then matches automatically from
    $\det$ and $`t_{21}\neq 0`$.
 
-Result: after a single $\sim 2^{35}$–$2^{37}$ precomputation per table, **any** digest $T$
+Result (**theoretical estimate; not implemented against table v1**): after a single $\sim 2^{35}$–$2^{37}$ precomputation per table, **any** digest $T$
 (including $T=I$ or any $T=H(m)$) can be inverted to an explicit **$\sim 3$–$4$ KiB** byte string
 in milliseconds.
 
@@ -325,9 +325,9 @@ The reference Rust implementation indexes the generator table by input byte. Tha
 
 ## 7. Moving past `gf2e64`
 
-1. **Larger binary fields (e.g. $`\mathbb{F}_{2^{127}}`$, explored in git history)** eliminate
-   short smooth-order collisions, but Mullan–Tsaban still gives $\sim 2^{63.5}$ and sub-second
-   char-2 DLP caps Bruhat + Borel preimages at $\sim 2^{66}$–$2^{68}$.
+1. **Larger binary fields (e.g. $`\mathbb{F}_{2^{127}}`$, explored in git history at commit `966ef10`)** eliminate
+   short smooth-order collisions, but Mullan–Tsaban still gives $\sim 2^{63.5}$ and fast
+   char-2 DLP (Coppersmith / FFS) caps Bruhat + Borel preimages at $\sim 2^{66}$–$2^{68}$ (theoretical estimate).
 2. **Prime-field $`\mathrm{PSL}(2,\mathbb{F}_p)`$ (`fp256`):** See [../fp256/SPEC.md](../fp256/SPEC.md)
    ($p = 2^{256}-607613$) for a ~128-bit design target avoiding char-2 factoring and smooth orders.
 3. **Direct-product “hedges” are not a security lever** for collision resistance: composing
