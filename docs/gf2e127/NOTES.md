@@ -3,8 +3,8 @@
 Historical measurements and literature survey originally lived under `research/v2/` while the
 construction was called “v2 draft”. That name is retired; see [VERSIONING.md](../VERSIONING.md).
 
-Scripts and result files that still document experiments (central counts, field survey, MT toy)
-are kept under `research/historical/` as **historical evidence**. They are not the normative
+Raw C/Python experiment scripts and logs (central counts, field survey, MT toy) are preserved in
+git history at tag `gf2e64-v1.1` (under `research/historical/`). They are not the normative
 implementation.
 
 ## Corrections relative to early draft notes

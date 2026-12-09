@@ -1,5 +1,0 @@
-  500000 words, 249833 irr, 0 hits
-  2000000 words, 999156 irr, 0 hits
-generator proj|274177 hits: 0 (expect 0)
-sampled 2000000 words, 999156 irr, 0 hits with M^((q+1)/274177) scalar
-expected hits ~ 0.0000

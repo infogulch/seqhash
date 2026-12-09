@@ -16,7 +16,7 @@ $$
 
 so that *any* parenthesization, tree rotation, split, or concat produces the **exact same digest** with $O(1)$ per-node state and $O(\log N)$ updates?
 
-This note summarizes what broke when we tried to build that using $2\times 2$ matrix groups (Cayley hashes), where the hard theoretical walls are, what actually survives known attacks, and how it benchmarks against the boring baseline—a plain BLAKE3 `(hash, count)` Merkle rope. All code, attack harnesses, and reproducible benchmarks live in this repository (`src/`, `attacks/`, `examples/bench_merkle_rope.rs`, `pcd/`).
+This note summarizes what broke when we tried to build that using $2\times 2$ matrix groups (Cayley hashes), where the hard theoretical walls are, what actually survives known attacks, and how it benchmarks against the boring baseline—a plain BLAKE3 `(hash, count)` Merkle rope. All Rust code and reproducible benchmarks live in this repository (`src/`, `examples/bench_merkle_rope.rs`, `pcd/`; earlier C/Python cryptanalysis harnesses are archived in git history at tag `gf2e64-v1.1`).
 
 ---
 

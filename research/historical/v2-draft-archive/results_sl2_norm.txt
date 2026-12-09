@@ -1,6 +1,0 @@
-Frobenius is bijective; unique square root of every element.
-Unique SL2 projection of every GL2 matrix.
-unique dets among 256 gens: 256
-det-collisions among length-4 words: 4 in 34744 trials (birthday on 2^64: expect ~trials^2/2^65)
-gcd of det-orders = 281479271743489; det-image of <gens> has size 65535
-Conclusion: SL2-normalization loses the free abelian det, gains a 24-byte digest or a checksum; does not raise the cost of the order attack (and makes the succinct identity cleaner).

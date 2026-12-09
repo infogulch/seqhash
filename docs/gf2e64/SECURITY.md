@@ -6,7 +6,7 @@ Companion to [SPEC.md](SPEC.md). Construction **gf2e64** (formerly “seqhash v1
 Digests and test vectors are unchanged from the initial publication; this revision adds measured
 attacks and clarifies bounds. It is not a security proof.
 
-Companion documents: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md). Attack code and raw numbers live under `attacks/` (see especially `attacks/DLOG_ANALYSIS.md`). Further exploratory notes: `research/historical/v2-draft-archive/NOTES.md`.
+Companion documents: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md). Historical C/Python attack code and raw measurement logs are archived in git history at tag `gf2e64-v1.1` (under `attacks/` and `research/historical/v2-draft-archive/`).
 
 ---
 
@@ -370,5 +370,5 @@ Reports of new attacks, tighter bounds, or unbroken parameter choices are welcom
 - Petit et al., Tillich–Zémor parameter papers (ICECS '08, CT-RSA '09) and follow-on preimage work.
 - Mullan & Tsaban, “SL₂ homomorphic hash functions: worst case to average case reduction and short collision search,” Designs, Codes and Cryptography (2016); [ePrint 2013/415](https://eprint.iacr.org/2013/415).
 - Faugère, Perret, Petit, Renault, “New Subexponential Algorithms for Factoring in SL(2,𝔽₂ⁿ),” [ePrint 2011/598](https://eprint.iacr.org/2011/598).
-- Repository: `attacks/DLOG_ANALYSIS.md`, `research/historical/`, `docs/gf2e127/NOTES.md`.
+- Repository archive (git tag `gf2e64-v1.1`): `attacks/DLOG_ANALYSIS.md`, `research/historical/`, and current [../gf2e127/NOTES.md](../gf2e127/NOTES.md).
 - Steinwandt, Grassl, Geiselmann, Beth, “Weaknesses in the SL₂(𝔽₂ⁿ) hashing scheme,” CRYPTO 2000 (composite extension degree).

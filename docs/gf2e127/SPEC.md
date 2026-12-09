@@ -169,4 +169,4 @@ with a conventional hash when adversarial binding is required.
 ## 10. Reference
 
 - BLAKE3: https://github.com/BLAKE3-team/BLAKE3
-- Research history: [NOTES.md](NOTES.md), `research/historical/`
+- Research history: [NOTES.md](NOTES.md) (archived scripts at git tag `gf2e64-v1.1`)

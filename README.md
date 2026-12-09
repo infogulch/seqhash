@@ -123,9 +123,11 @@ PDF build: `scripts/build_pdf.sh` (pandoc + typst). Tags `gf2e64-v*` build gf2e6
 |---|---|
 | `src/` | Rust library (`gf2e64`, `gf2e127`, `fp256`, `pclmul`) and tools |
 | `tables/` | Embedded published tables |
-| `docs/` | Specifications and design docs |
-| `research/historical/` | Non-normative attack / measurement scripts |
-| `attacks/` | Earlier cryptanalysis harness (historical) |
+| `examples/` | BLAKE3 Merkle rope vs. seqhash AVL rope benchmark |
+| `pcd/` | Standalone Plonky2 2-to-1 cyclic PCD sharded verifiable rope prototype |
+| `docs/` | Technical writeup, design docs, and specifications |
+
+*(Historical C/Python cryptanalysis harnesses and raw measurement logs are preserved in git history at tag `gf2e64-v1.1`.)*
 
 ## License
 

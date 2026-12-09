@@ -1,1 +1,0 @@
-Length-2 / sample word analysis lives in analyze.c output (results_c.txt). The Python analyze_words.py path was too slow and was not used for the published numbers.

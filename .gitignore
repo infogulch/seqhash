@@ -2,15 +2,4 @@
 /pcd/target/
 /build/
 *.pdf
-.venv/
-__pycache__/
-*.so
-*.o
-/check_table_props
 .DS_Store
-results_bench.txt
-attacks/analyze
-attacks/check_proj
-attacks/find_smooth*
-/results_*.txt
-!results_bench.txt

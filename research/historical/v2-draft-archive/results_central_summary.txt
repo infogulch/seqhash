@@ -1,7 +1,0 @@
-Projective-order / central-element search on v1 (length-5 words):
-  test: (t^2)^{2^32} * n == t^2 * n^{2^32}  (eigenvalue ratio in F_{2^32})
-  rate: 7 hits in 2^35 trials (expected 8.0) at 255 Mwords/s
-  example word f01a96bc: projective order = 2^32-1 = 3*5*17*257*65537
-            H(w)^{2^32-1} = 0x2eccc73605b0e12f * I  (scalar, not I)
-            => H(w^k || u) = H(u || w^k) for k=2^32-1, any u
-  expanded length for that commutation: 2^33 bytes
