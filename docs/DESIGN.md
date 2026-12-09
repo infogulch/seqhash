@@ -101,11 +101,34 @@ $$
 P' \;=\; \mathrm{root}\cdot S'^{-1}\cdot H(R')^{-1}\cdot H(L')^{-1}.
 $$
 
-The check passes. The same inversion forges membership proofs—and **also forges edit-transition proofs**. Suppose a light client holds a trusted `root` and an untrusted server claims “I replaced $x$ with $y$” (or “I inserted $y$”) by providing opaque prefix/suffix products $(P, S)$ satisfying $P\cdot H(x)\cdot S = \mathrm{root}$ and $\mathrm{root}' = P\cdot H(y)\cdot S$. The server can pick any fake $S'$ and solve $P' = \mathrm{root}\cdot S'^{-1}\cdot H(x)^{-1}$, fabricating a transition for an element $x$ that was never in the sequence at all.
+The check passes. The same inversion forges membership proofs—and **also forges sorted-insertion and edit-transition proofs**, even in `fp256`.
+
+**Concrete sorted-insertion forgery.** Suppose the true sorted index is `[10, 20, 30, 40]` with $\mathrm{root} = H(10)\,H(20)\,H(30)\,H(40)$, and a light client asks an untrusted server to insert $x = 25$. The client verifies three checks on the server’s reply $(\mathrm{root}', p, s, P, S)$:
+1. $p < x < s$,
+2. $P\cdot H(p)\cdot H(s)\cdot S = \mathrm{root}$, and
+3. $\mathrm{root}' = P\cdot H(p)\cdot H(x)\cdot H(s)\cdot S$.
+
+To insert $25$ at an **unsorted** position—producing the exact valid hash of `[10, 25, 20, 30, 40]`—the server splits $\mathrm{root} = A\cdot B$ with $A = H(10)$ and $B = H(20)\,H(30)\,H(40)$, picks any $p < 25 < s$ (even the real neighbors $p = 20, s = 30$), and computes in $O(1)$ time:
+
+$$
+P' \;=\; A\cdot H(p)^{-1}, \qquad S' \;=\; H(s)^{-1}\cdot B, \qquad \mathrm{root}' \;=\; A\cdot H(25)\cdot B.
+$$
+
+All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out: $P' H(p) H(s) S' = A B = \mathrm{root}$ and $P' H(p) H(25) H(s) S' = A H(25) B$. Because $P'$ and $S'$ are statistically indistinguishable from genuine prefix/suffix matrices in $\mathrm{PSL}(2,\mathbb{F}_p)$, no check on opaque group elements can detect the forgery. Note the distinction between the two kinds of inverse: computing the *algebraic matrix inverse* $M^{-1}$ is $O(1)$ (zero multiplications in $\mathrm{SL}_2$), whereas finding an *explicit preimage* $y$ with $H(y) = H(x)^{-1}$ is $\ge 2^{128}$ in `fp256` (and broken at $\sim 2^{35}$–$2^{37}$ precomp in `gf2e64`). Bare opaque-product checks only need the algebraic inverse.
 
 In a Merkle tree, $H(\mathrm{left}\|\mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product. This draws a sharp boundary:
 - **$O(\log N)$ edit work and $O(1)$ tree-agnostic boundary state** (maintaining a canonical digest across insertions/deletions in *any* balanced tree without fixing chunk boundaries): **yes**, this is where seqhash outperforms fixed-chunk Merkle trees and avoids Prolly-tree $O(\log N)$ boundary spines.
 - **Adversarial $O(\log N)$ light-client trust** (verifying edits/membership/absence from an untrusted server holding only `root`): **no** with bare products; that requires either per-node binding proofs (§4.2) or a content-defined Merkle tree (Prolly / Merkle search tree).
+
+### 4.1.1 Why a “hard-to-invert” associative monoid hits a structural wall
+
+A natural follow-up question is: *if we instead used a compact associative monoid $(M,\cdot)$ where computing $A^{-1}$ (and solving $X\cdot A = B$) were computationally hard, plus $-\infty / +\infty$ sentinels, would the sorted-insertion check above become sound?*
+
+Under full division/factorization unforgeability, yes—**but no practical fixed-size construction is known**, and finite semigroup theory explains why:
+
+- **Finite groups:** Every element of a finite group has an inverse $A^{-1} = A^{\mathrm{ord}(A)-1}$. Making $A^{-1}$ hard would require a compact, non-abelian, hidden-order group with no efficient inversion algorithm. Every concrete group used in cryptography (matrix groups $\mathrm{GL}_n/\mathrm{SL}_n$, RSA groups $\mathbb{Z}_N^*$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) inverts in $O(1)$ or polynomial time *without* knowing the group order. Only theoretical models (generic groups without an inversion oracle, or indistinguishability obfuscation) avoid this.
+- **Non-group finite monoids:** By Green’s relations and the **Rees–Suschkewitsch theorem**, any fixed-size monoid of size $\le 2^k$ splits into its group of units (invertible, back to the case above) and strictly non-invertible elements whose products descend irreversibly in rank—just like poncho’s 2021 zero-matrix break over $\mathbb{Z}/256\mathbb{Z}$ ([HISTORY.md](HISTORY.md))—until they collapse into the minimal ideal, which is itself built around a group.
+- **Commutative contrast (RSA accumulators):** RSA accumulators achieve hard division ($e$-th roots $A^{1/e} \bmod N$ under Strong RSA, even though $A^{-1} \bmod N$ is easy), enabling $O(1)$ light-client proofs—but only for **unordered sets** because exponentiation commutes. No compact, associative, *non-commutative* analog of Strong RSA is known.
 
 ### 4.2 Per-node sortedness proofs (proof-carrying data)
 

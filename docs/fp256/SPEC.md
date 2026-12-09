@@ -75,8 +75,9 @@ shear-triple bijection:
    $$
 
 Check: $\det E(e) \equiv 1 \pmod p$ identically, and $(x, y, z) \mapsto E(e)$ is a **bijection**
-onto $\{M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0\}$ (covering $1 - 1/p$ of the group uniformly)
-using only 3 field multiplications and **zero inversions**.
+onto $\{M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0\}$ (covering $1 - 1/p$ of the group uniformly;
+unique inverse $y = c$, $x = (a - 1)c^{-1}$, $z = (d - 1)c^{-1}$, which automatically satisfies
+$x + z + xyz = (ad - 1)c^{-1} = b$) using only 3 field multiplications and **zero inversions**.
 
 Then for an ordered list $(e_0,\ldots,e_{m-1})$:
 
@@ -86,6 +87,8 @@ $$
 
 This eliminates explicit length-prefix framing errors and runs at multi-GB/s effective throughput on
 KiB-sized records (1 BLAKE3 + 3 field muls + 1 matmul per element, rather than 1 matmul per byte).
+Applications that already maintain a 32-byte BLAKE3 digest per item may pass those digests directly
+to `update_element` / `hash_element` (~150 ns per item, avoiding per-byte matrix multiplies).
 
 ---
 
