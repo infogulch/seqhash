@@ -1,12 +1,8 @@
-# gf2e64 — Security Analysis (gf2e64-v1.1)
+# gf2e64 — Security Analysis
 
-Companion to [SPEC.md](SPEC.md). Construction **gf2e64** (formerly “seqhash v1” / table v1).
-
-**Status:** analysis of **seqhash table v1.0** (context string `Associative sequence hash 2x2 v1`).
-Digests and test vectors are unchanged from the initial publication; this revision adds measured
-attacks and clarifies bounds. It is not a security proof.
-
-Companion documents: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md). Historical C/Python attack code and raw measurement logs are archived in git history at tag `gf2e64-v1.1` (under `attacks/` and `research/historical/v2-draft-archive/`).
+Companion to [SPEC.md](SPEC.md) and [DESIGN.md](../DESIGN.md). Analysis of `gf2e64` (context string
+`Associative sequence hash 2x2 v1`). It is not a security proof. Historical C/Python attack code and
+raw measurement logs are preserved in git history at tag `gf2e64-v1.1`.
 
 ---
 
@@ -327,25 +323,19 @@ The reference Rust implementation indexes the generator table by input byte. Tha
 
 ---
 
-## 7. Related construction: gf2e127 (draft)
+## 7. Moving past `gf2e64`
 
-See [../gf2e127/SPEC.md](../gf2e127/SPEC.md) (**gf2e127-v0.1-draft**). Summary:
-
-1. **Field $\mathbb{F}_{2^{127}}$** with prime $2^{127}-1$ and prime $(2^{127}+1)/3$: short *expanded*
-   smooth-order collisions go away. **Unrestricted succinct** $(w,k)$ is still $O(1)$ in any finite
-   group (orders divide $2(q^2-1)$); verifiers must reject succinct repeats.
-2. **SL(2) normalization** removes the det homomorphism. Normalization is a *quotient by scalars*:
-   $\pi(H(x))=\pi(H(y))$ means $H(x)=\lambda H(y)$, not necessarily equality in GL.
+1. **Larger binary fields (e.g. $\mathbb{F}_{2^{127}}$, explored in git history)** eliminate
+   short smooth-order collisions, but Mullan–Tsaban still gives $\sim 2^{63.5}$ and sub-second
+   char-2 DLP caps Bruhat + Borel preimages at $\sim 2^{66}$–$2^{68}$.
+2. **Prime-field $\mathrm{PSL}(2,\mathbb{F}_p)$ (`fp256`):** See [../fp256/SPEC.md](../fp256/SPEC.md)
+   ($p = 2^{256}-607613$) for a ~128-bit design target avoiding char-2 factoring and smooth orders.
 3. **Direct-product “hedges” are not a security lever** for collision resistance: composing
    per-component collisions (Joux-style) costs about $C_A+C_B$, not $\sqrt{C_A C_B}$.
-4. Mullan–Tsaban still gives $\sim 2^{63.5}$, and because DLP in $\mathbb{F}_{2^{127}}^*$ is
-   sub-second (Coppersmith 1984 / FFS), the Bruhat + Borel + DLP attack of §5.8 caps preimage
-   resistance of `gf2e127` at $\sim 2^{66}$–$2^{68}$ precomp + ms online (even without FPPR).
-   Prime-field $\mathrm{SL}(2,\mathbb{F}_p)$ with $p\approx 2^{256}$ (`fp256`) avoids both
-   char-2 factoring and sub-$2^{128}$ Borel attacks.
-5. **Forbid succinct repeats**; **hybrid** with BLAKE3/SHA-2 for adversarial binding.
+4. **Unrestricted succinct** $(w,k)$ is still $O(1)$ in any finite group; verifiers must reject
+   succinct repeats.
 
-Girth hygiene for gf2e64: exhaustive evidence supports girth $>6$; CI proves no $H(w)=I$ for $1\le|w|\le 4$ with correct checks (odd lengths, involutions, duplicate digests).
+Girth hygiene for `gf2e64`: exhaustive evidence supports girth $>6$; CI proves no $H(w)=I$ for $1\le|w|\le 4$ with correct checks (odd lengths, involutions, duplicate digests).
 
 ---
 
@@ -356,7 +346,7 @@ Girth hygiene for gf2e64: exhaustive evidence supports girth $>6$; CI proves no 
 3. Structure of the subgroup $\langle M_0,\ldots,M_{255}\rangle \le \mathrm{GL}(2,\mathbb{F}_q)$.
 4. Whether representation-theoretic or lifting-the-exponent style attacks against Cayley hashes adapt to a random curated table.
 5. Tight concrete cost of a full Mullan–Tsaban run against table v1 (bound $\sim 2^{32}$ is from the literature + structural checks; §5.4 gives a measured $2^{32}$ central-order path with long messages).
-6. Parameter recommendations for other constructions (gf2e127 draft, prime-field SL2, SL₃)—see `docs/gf2e127/`.
+6. Parameter recommendations for prime-field constructions — see [../fp256/SPEC.md](../fp256/SPEC.md) and [../WRITEUP.md](../WRITEUP.md).
 
 Reports of new attacks, tighter bounds, or unbroken parameter choices are welcome. Please include regenerable test vectors and, for claimed collisions, both a succinct description and a machine-checkable verification script.
 
@@ -370,5 +360,5 @@ Reports of new attacks, tighter bounds, or unbroken parameter choices are welcom
 - Petit et al., Tillich–Zémor parameter papers (ICECS '08, CT-RSA '09) and follow-on preimage work.
 - Mullan & Tsaban, “SL₂ homomorphic hash functions: worst case to average case reduction and short collision search,” Designs, Codes and Cryptography (2016); [ePrint 2013/415](https://eprint.iacr.org/2013/415).
 - Faugère, Perret, Petit, Renault, “New Subexponential Algorithms for Factoring in SL(2,𝔽₂ⁿ),” [ePrint 2011/598](https://eprint.iacr.org/2011/598).
-- Repository archive (git tag `gf2e64-v1.1`): `attacks/DLOG_ANALYSIS.md`, `research/historical/`, and current [../gf2e127/NOTES.md](../gf2e127/NOTES.md).
+- Repository archive (git tag `gf2e64-v1.1`): `attacks/DLOG_ANALYSIS.md`, `research/historical/`.
 - Steinwandt, Grassl, Geiselmann, Beth, “Weaknesses in the SL₂(𝔽₂ⁿ) hashing scheme,” CRYPTO 2000 (composite extension degree).

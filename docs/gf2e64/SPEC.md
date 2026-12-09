@@ -1,11 +1,6 @@
-# gf2e64 — Specification (gf2e64-v1.1)
+# gf2e64 — Specification
 
-**Construction:** `gf2e64`. **Release:** gf2e64-v1.1 (docs/tooling; digests identical to **gf2e64-v1.0** / git tag `v1.0`).
-
-**Status:** Digests are frozen for the gf2e64-v1.x series: the context string, field, table, and
-32-byte encoding do not change. Output-changing work is a new major (`gf2e64-v2.x`) or a different construction (see [VERSIONING.md](../VERSIONING.md)).
-
-This document specifies an associative sequence hash: a monoid homomorphism from byte strings into $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
+This document specifies `gf2e64`, an associative sequence hash: a monoid homomorphism from byte strings into $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$.
 
 **No security proof is offered.** See [SECURITY.md](SECURITY.md) for analysis and [DESIGN.md](DESIGN.md) for intended uses. Implementations that need a general-purpose cryptographic hash should use one (e.g. BLAKE3, SHA-256) alongside or instead of seqhash.
 
@@ -165,13 +160,9 @@ Field multiplication in $\mathbb{F}_{2^{64}}$ is carry-less 64×64 → 128 follo
 
 Once the table is fixed, the algorithm has no data-dependent branches. **Table lookup by a secret byte is still a data-dependent memory access** and can leak through caches. A constant-time implementation must not index the table with a secret byte. Acceptable approaches include scanning all 256 entries with a secret-independent mask, or other equivalent oblivious selection. The reference Rust implementation indexes the table by input byte and does **not** meet this requirement for secret inputs.
 
-### 7.3 Domain separation / versioning
+### 7.3 Domain separation
 
-- Table v1 is defined by the context string in §1. A future table must use a **new** context string; digests under different tables are not comparable.
-- **Versioning policy.** `gf2e64-v1.x` releases keep digests and test vectors bit-identical. Performance
-  and documentation improvements that do not change outputs are allowed in v1.x. Any change to
-  the field, table, encoding, or context string is `gf2e64-v2.x` or a new construction name.
-  See [VERSIONING.md](../VERSIONING.md).
+- Table v1 is defined by the context string in §1. Any future table with changed parameters must use a **new** context string; digests under different tables are not comparable.
 - Applications that hash multiple kinds of structured data should apply their own outer domain separation (e.g. a type prefix inside the framed payload) in addition to the table context.
 
 ---

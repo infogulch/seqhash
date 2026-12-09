@@ -1,8 +1,7 @@
-# fp256 — Specification (fp256-v0.1-draft)
+# fp256 — Specification
 
-**Status: DRAFT — not frozen.** Digests, encoding, filters, and context strings may change before
-**fp256-v1.0**. This is a separate prime-field construction targeting ~128-bit resistance against
-known Cayley-hash attacks (see [VERSIONING.md](../VERSIONING.md)).
+**Status: Experimental.** Prime-field associative sequence hash into $\mathrm{PSL}(2, \mathbb{F}_p)$
+targeting $\sim 2^{128}$ resistance against known Cayley-hash attacks.
 
 **Why a 256-bit prime field:** binary-field $\mathrm{SL}_2(\mathbb{F}_{2^n})$ constructions suffer
 both from generic $O(\sqrt{q})$ Mullan–Tsaban Borel collisions *and* from trivial/quasi-polynomial
@@ -186,9 +185,8 @@ independently verified in Python big-int and Rust:
 
 ---
 
-## 7. Open questions before fp256-v1.0
+## 7. Open questions
 
 1. Wire format: keep 128-byte uncompressed form (no inversions on `combine`, 256-bit `det == 1` checksum) vs. 96-byte compressed encoding.
 2. Independent cryptanalysis of random-generator $\mathrm{PSL}(2,\mathbb{F}_p)$ factoring / relations at 256 bits.
 3. Optional SIMD / assembly (`mulx`/`adcx`/`adox`) 4-limb field kernel for faster byte-mode throughput.
-4. Freeze context strings and lock test vectors when leaving draft status.
