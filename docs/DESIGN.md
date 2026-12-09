@@ -155,6 +155,41 @@ A single root-level proof is **not** enough: it does not stop the forged $P'$ in
 sit on the nodes the verifier actually multiplies. Cost: every mutation rebuilds $O(\log N)$
 recursive proofs—far heavier than bare hashing.
 
+#### 4.2.1 Plain Merkle rope vs. seqhash + `(digest, count)` PCD
+
+A plain BLAKE3 Merkle rope storing `hash = BLAKE3(0x01 || L.count || L.hash || R.count || R.hash)`
+at every internal node *already* supports verifiable `read(i)`, `insert(i, x)`, `delete(i)`, and
+`slice(i..j)` in $O(\log N)$ time with **zero SNARKs** (including rebalancing, by sending the 3
+unchanged subtree hashes `(A, B, C)` at each rotated node along the path).
+
+The exact capabilities that **seqhash + `(digest, count)` PCD** adds over a plain Merkle rope are:
+1. **Invariance under tree rotations (canonical root):** Rotating, rebalancing, splitting, or
+   merging leaves `root.digest` bit-identical—servers never prove rotations, differently shaped
+   ropes converge to the same root, and the tree root equals the plain linear left-to-right hash
+   `H(doc)`.
+2. **$O(1)$ light-client verification:** The client verifies 2 folded proofs `(P, S)` for
+   `insert`/`delete` or 3 proofs `(P, M, S)` for `read`/`slice` (constant size and time,
+   independent of $N$), while the server does $O(\log N)$ update/folding work.
+
+#### 4.2.2 Elastic sharded proving (zero-root-change rebalancing)
+
+Rotation invariance also unlocks **horizontal scaling of proof generation** across $K$ servers
+holding contiguous segments $S_1, \ldots, S_K$ of a large sequence:
+
+- **Zero-root-change shard migration:** If Shard 1 gets hot and offloads a suffix subtree $M$ to
+  Shard 2, associativity guarantees
+  $$
+  (S_1' \cdot M) \cdot S_2 \;=\; S_1' \cdot (M \cdot S_2).
+  $$
+  Shard 1 already holds the valid PCD proof for $M$ in its local rope; it hands `(M_data, M_proof)`
+  to Shard 2, which prepends $M$ locally—with **zero re-proving of $M$**, **zero light-client
+  notification**, and **zero change to `root.digest`**.
+- **Independent parallel writes and query folding:** Concurrent edits across $K$ shards update
+  local ropes and proofs in parallel, folding only the $K$ top-level shard proofs at commit time
+  ($O(\log K)$ steps). On queries, every non-target shard already holds a single pre-folded proof
+  `(S_k.digest, S_k.count, S_k.proof)`. Light clients never need to know how many shards exist or
+  where shard boundaries lie.
+
 ### 4.3 Comparison with production authenticated structures
 
 Sorted order is **structural** when a key’s path is a function of the key (tries). Elsewhere the verifier must check order explicitly.
