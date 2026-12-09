@@ -16,5 +16,9 @@ implementation.
 - **Generator orders** on draft-1: 0 / 85 / 171 for orders $3$, $r$, $q+1$ (not “all full order”).
 - **SL2 normalization** is a quotient by scalars.
 - **Divisors of $q+1$:** 3 and $r=(q+1)/3$, not “only 3”.
+- **Preimage ceiling via Bruhat + Borel + DLP:** because DLP in $\mathbb{F}_{2^{127}}^*$ is
+  sub-second (Coppersmith 1984 / Function Field Sieve), preimage / second-preimage / $H(z)=I$
+  resistance is capped at $\sim 2^{66}$–$2^{68}$ one-time precomputation + ms online even without
+  FPPR. For ~128-bit adversarial targets, see **[fp256](../fp256/SPEC.md)**.
 
 For the normative statement of the draft, use [SPEC.md](SPEC.md).

@@ -73,7 +73,7 @@ blake3.blake3(bytes([b]), derive_key_context="Associative sequence hash 2x2 v1")
 Write $\chi(\lambda) = \lambda^2 + t\lambda + n$ with $t = a+d$ and $n = ad+bc$ (addition in $\mathbb{F}$ is XOR).
 
 - If $t = 0$, then $\chi$ is a square in $\mathbb{F}[\lambda]$ and is **reducible**.
-- If $t \neq 0$, substitute $\lambda = t\cdot u$ to obtain the Artin–Schreier form $\lambda^2 + \lambda + n/t^2$. This is irreducible over $\mathbb{F}_{2^{64}}$ if and only if the absolute trace
+- If $t \neq 0$, substitute $\lambda = t\cdot u$ to obtain the Artin–Schreier form $u^2 + u + n/t^2$. This is irreducible over $\mathbb{F}_{2^{64}}$ if and only if the absolute trace
   $$
   \mathrm{Tr}\!\left(\frac{n}{t^2}\right) \;=\; 1,
   $$
@@ -191,7 +191,7 @@ Seqhash table v1 **must not** be treated as providing:
 | Property | Status |
 |---|---|
 | Collision resistance | **No claim.** Best known: $\sim 2^{32}$ short explicit (MT/Petit / central curve); unrestricted succinct repeats **O(1)**; see [SECURITY.md](SECURITY.md). |
-| Preimage / second-preimage | **No claim.** Heuristically subexponential via char-2 SL₂ factoring (FPPR/Petit); concrete cost at $n=64$ unknown. In a group homomorphism, relations $H(z)=I$ yield universal second preimages. |
+| Preimage / second-preimage | **No claim (broken).** Elementary Bruhat + Borel + $\mathbb{F}_{2^{64}}^*$ DLP gives $\sim 2^{35}$–$2^{37}$ one-time precomp + ms online for explicit $\sim 3$–$4$ KiB preimages, universal relations $H(z)=I$, and chosen-prefix collisions ([SECURITY.md](SECURITY.md) §5.8). |
 | MAC / PRF security | **No.** The map is a public monoid hom, not a keyed PRF. |
 | Resistance to length extension | **No.** $H(x\|y) = H(x)\,H(y)$ by design. |
 | Binding of opaque partial products | **No.** Given root $R$ and any suffix factor $S$, a prover can solve $P' = R\,S^{-1}\,H(R_{\mathrm{leaf}})^{-1}\cdots$ for a forged prefix product. Membership / absence proofs over opaque node products are forgeable without per-node binding proofs. |

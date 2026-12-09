@@ -6,7 +6,7 @@ Companion to [SPEC.md](SPEC.md). Construction **gf2e64** (formerly “seqhash v1
 Digests and test vectors are unchanged from the initial publication; this revision adds measured
 attacks and clarifies bounds. It is not a security proof.
 
-Companion documents: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md). Attack code and raw numbers live under `attacks/` (see especially `attacks/DLOG_ANALYSIS.md`). Further exploratory notes: `research/v2/NOTES.md`.
+Companion documents: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md). Attack code and raw numbers live under `attacks/` (see especially `attacks/DLOG_ANALYSIS.md`). Further exploratory notes: `research/historical/v2-draft-archive/NOTES.md`.
 
 ---
 
@@ -44,8 +44,8 @@ published/measured collision paths against the gf2e64-v1 table are:
 | Unrestricted succinct repeats $(w,k)$ | **$O(1)$** | Every split word has $H(w)^{q-1}=I$; §5.3. Forbid in verifiers. |
 | Succinct with small expanded length (small $D$) | $\sim 2^{18}$–$2^{20}$ (measured) | Search for smooth identity order; not the unrestricted model |
 | Explicit central / projective, message budget $B$ | $\sim 2q/D$ for $D\approx B/\lvert w\rvert$ | Cost *curve*; §5.4. E.g. $\sim 2^{35}$ at $\le 4$ GiB; $\sim 2^{19}$ at $\sim 2^{48}$ B |
-| Generic short collisions (Mullan–Tsaban) | $\sim 2^{32}$ (literature) | Heuristic; length $O(\log q)$ for even $q$ |
-| Preimage / second-preimage | heuristically subexponential | FPPR/Petit char-2 factoring; concrete cost unknown (§5.8) |
+| Generic short collisions (Mullan–Tsaban) | $\sim 2^{32}$ (literature) | Heuristic; explicit length $\sim 1$ KiB ($O(\log^2 q)$ bytes) |
+| Preimage / second-preimage / $H(z)=I$ / chosen-prefix | $\sim 2^{35}$–$2^{37}$ precomp + ms online | Elementary Bruhat + Borel + $\mathbb{F}_{2^{64}}^*$ DLP (§5.9); explicit length $\sim 3$–$4$ KiB; does not need FPPR |
 | Birthday baseline | $\sim 2^{96}$ (PSL/SL scale) | Not $\sim 2^{128}$: det anagrams are free; SL2 collisions lift |
 
 Among trusting peers who never accept succinct repeats and who feed ordinary-length data,
@@ -100,8 +100,8 @@ would not by itself raise the cost of the attacks in §5.
 - Digests of all 65 793 strings of length $\le 2$ are distinct (measured).
 - **Table hygiene (measured, v1.0):** 0 of 32 640 generator pairs commute; no nonempty word of
   length $\le 6$ hashes to $I$ (girth $>6$; exhaustive meet-in-the-middle on length-$\le 3$
-  products). Checked in CI up to length 4 by `check_table_props.py`; length 6 verified offline
-  (`research/v2/girth.c`). These properties rule out trivial short relations; they do **not**
+  products). Checked in CI up to length 4 by `seqhash-hygiene`; length 6 verified offline
+  (`research/historical/v2-draft-archive/girth.c`). These properties rule out trivial short relations; they do **not**
   stop the product-level attacks of §5.
 
 **Hard weaknesses (design or measured):**
@@ -153,7 +153,7 @@ $$
 |---|---|---|---|
 | $2^{32}-1$ | 32 | $2^{65}$ | $2^{32}$ bytes |
 | $(q-1)/65537$ | 48 | $2^{33}$ | $2^{48}$ bytes |
-| $(q-1)/(3\cdot5\cdot17)$ | 54.41 | $2^{20.2}$ | $2^{54.4}$ bytes |
+| $(q-1)/(3\cdot 257)$ | 54.41 | $2^{20.2}$ | $2^{54.4}$ bytes |
 
 Under an expanded-message budget (**estimates** from `attacks/results_cost.txt`):
 
@@ -250,9 +250,9 @@ that depends only on the group structure:
 | Petit, “Towards factoring in SL(2,𝔽_{2ⁿ}),” DCC 2014; Faugère–Perret–Petit–Renault | Subexponential factoring / preimage algorithms for $\mathrm{SL}_2(\mathbb{F}_{2^n})$, including arbitrary generators | [ePrint 2011/598](https://eprint.iacr.org/2011/598) |
 
 For $q=2^{64}$ this predicts **$\sim 2^{32}$ work** for short collisions—the same order as §5.4,
-with much shorter messages ($O(\log^2 q)$ symbols rather than gigabytes). Phase-1 of the
+with much shorter messages ($\sim 1$ KiB rather than gigabytes). Phase-1 of the
 Mullan–Tsaban meet-in-the-middle (landing in a Borel subgroup) was checked structurally on a
-toy field in `research/v2/`; a full $2^{32}$ run against table v1 was not completed here.
+toy field in `research/historical/v2-draft-archive/`; a full $2^{32}$ run against table v1 was not completed here.
 **Treat $\sim 2^{32}$ as the adversarial collision bound for short explicit messages.**
 
 Tillich–Zémor / Grassl et al. attacks that exploit *algebraic* generators in $X$ do **not**
@@ -271,15 +271,53 @@ Same generation recipe over $\mathbb{F}_{2^n}$:
 
 Order-attack lengths track $\sim 2^n$; birthday tracks $2^{2n}$. Extrapolating recovers §5.3. The central-order dent of §5.4 is the even-$q$ twin of the same lattice.
 
-### 5.8 Preimages (Faugère–Perret–Petit–Renault / Petit)
+### 5.8 Preimages (Bruhat + Borel + DLP, and FPPR / Petit)
 
-Published algorithms compute polynomial-length factorizations in $\mathrm{SL}(2,\mathbb{F}_{2^n})$
-in heuristically **subexponential** time ([ePrint 2011/598](https://eprint.iacr.org/2011/598)).
-Factoring $H(m)$ yields a second preimage of $m$; factoring $I$ yields a relation and thus
-collisions. **Concrete cost at $n=64$ has not been estimated here**; at medium/large $n$ the
-literature reports beating birthday for preimages. Treat preimage resistance as **no claim**.
+**Elementary Bruhat + Borel + DLP preimage break ($\sim 2^{35}$–$2^{37}$ precomp, ms online).**
+Without needing FPPR or Gröbner bases at all, $\mathrm{GL}(2,\mathbb{F}_{2^{64}})$ admits a
+direct preimage, second-preimage, universal-relation ($H(z)=I$), and chosen-prefix collision
+attack combining Mullan–Tsaban’s Borel step, smooth $\mathbb{F}_{2^{64}}^*$ DLP, and the Bruhat
+decomposition:
 
-Multicollisions: one equal-length collision $(x,y)$ yields $2^t$-way multicollisions over $\{x,y\}^t$ at negligible extra search cost (Joux). A relation $H(z)=I$ inserts into any message as a universal second preimage.
+1. **One-time table precomputation:** Find $m \approx 100$–$250$ short positive words
+   $w_1,\ldots,w_m$ fixing $\infty\in\mathbb{P}^1(\mathbb{F}_{2^{64}})$ (upper-triangular matrices
+   $H(w_i)=\bigl(\begin{smallmatrix}\alpha_i & * \\ 0 & \beta_i\end{smallmatrix}\bigr)$) by
+   matching $H(u)\cdot\infty = H(v)^{-1}\cdot\infty$. Cost: $\sim \sqrt{m\cdot q}\approx 2^{35}$–$2^{37}$
+   with MITM (or $m\sqrt{q}$ memoryless).
+2. **Trivial diagonal DLP:** Compute discrete logs of $(\alpha_i,\beta_i)$ in $\mathbb{F}_{2^{64}}^*$
+   via Pohlig–Hellman (largest factor $6700417\approx 2^{22.7}$; milliseconds).
+3. **Bruhat factorization $B_1 M_0 B_2 = T$:** Fix any generator $M_0=\bigl(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\bigr)$
+   (every generator has $c\neq 0$). For any target $T$ with $t_{21}\neq 0$ (if $t_{21}=0$, e.g.
+   $T=I$, pick a byte $b_1$, target $T' = T M_{b_1}^{-1}$, and append $b_1$), upper-triangular
+   $B_1=\bigl(\begin{smallmatrix}\alpha_1&x_1\\0&\beta_1\end{smallmatrix}\bigr)$ and
+   $B_2=\bigl(\begin{smallmatrix}\alpha_2&x_2\\0&\beta_2\end{smallmatrix}\bigr)$ satisfy
+   $(B_1 M_0 B_2)_{21}=\beta_1 c \alpha_2$ and $\det(B_1 M_0 B_2)=\alpha_1\beta_1\alpha_2\beta_2\det(M_0)$
+   independently of $x_1,x_2$. Solve a 2D modular subset-sum over the precomputed Borel words
+   (CRT / Wagner $k$-tree / LLL; milliseconds) to match those two diagonal equations (accounting
+   for the fixed diagonal shift of step 4).
+4. **Match $x_1, x_2$ by $\mathbb{F}_2$-linear algebra:** Pick two non-commuting Borel words
+   $w_1,w_2$ and set $u_1=w_1 w_2$, $u_2=w_2 w_1$ (identical diagonal $(\alpha,\beta)$, distinct
+   top-right entries $r_1\neq r_2$). Appending $\prod_{i=0}^{63} u_{s_i}$ multiplies the diagonal
+   by fixed $(\alpha^{64},\beta^{64})$ and adds
+   $(r_1+r_2)\beta^{63}\sum_{i:s_i=2}(\alpha/\beta)^i$ to the top-right entry. When $\alpha/\beta$
+   generates $\mathbb{F}_{2^{64}}$, $\{(\alpha/\beta)^i\}_{i=0}^{63}$ is an $\mathbb{F}_2$-basis,
+   so two $64\times 64$ linear solves over $\mathbb{F}_2$ (microseconds) hit the exact required
+   $x_1, x_2$ matching $(1,1)$ and $(2,2)$ of $T$; $(1,2)$ then matches automatically from
+   $\det$ and $t_{21}\neq 0$.
+
+Result: after a single $\sim 2^{35}$–$2^{37}$ precomputation per table, **any** digest $T$
+(including $T=I$ or any $T=H(m)$) can be inverted to an explicit **$\sim 3$–$4$ KiB** byte string
+in milliseconds.
+
+**Asymptotic char-2 factoring (FPPR / Petit).** Independently, published algorithms compute
+polynomial-length factorizations in $\mathrm{SL}(2,\mathbb{F}_{2^n})$ in heuristically
+subexponential time ([ePrint 2011/598](https://eprint.iacr.org/2011/598)). Treat preimage
+resistance as **broken / no claim**.
+
+**Multicollisions and wrapping:** in a monoid homomorphism, *any* single collision $(x,y)$
+(equal-length or not) immediately yields $2^t$-way multicollisions over $\{x,y\}^t$ for arbitrary
+$t$ at zero extra search cost, and wraps arbitrarily as $H(P\|x\|S)=H(P\|y\|S)$. A relation
+$H(z)=I$ inserts into any message as a universal second preimage.
 
 ---
 
@@ -300,11 +338,13 @@ See [../gf2e127/SPEC.md](../gf2e127/SPEC.md) (**gf2e127-v0.1-draft**). Summary:
    $\pi(H(x))=\pi(H(y))$ means $H(x)=\lambda H(y)$, not necessarily equality in GL.
 3. **Direct-product “hedges” are not a security lever** for collision resistance: composing
    per-component collisions (Joux-style) costs about $C_A+C_B$, not $\sqrt{C_A C_B}$.
-4. Mullan–Tsaban still gives $\sim 2^{63.5}$. Char-2 FPPR preimages remain a concern; prime fields
-   avoid that family.
+4. Mullan–Tsaban still gives $\sim 2^{63.5}$, and because DLP in $\mathbb{F}_{2^{127}}^*$ is
+   sub-second (Coppersmith 1984 / FFS), the Bruhat + Borel + DLP attack of §5.8 caps preimage
+   resistance of `gf2e127` at $\sim 2^{66}$–$2^{68}$ precomp + ms online (even without FPPR).
+   Prime-field $\mathrm{SL}(2,\mathbb{F}_p)$ with $p\approx 2^{256}$ (`fp256`) avoids both
+   char-2 factoring and sub-$2^{128}$ Borel attacks.
 5. **Forbid succinct repeats**; **hybrid** with BLAKE3/SHA-2 for adversarial binding.
 
-Girth hygiene for gf2e64: exhaustive evidence supports girth $>6$; CI proves no $H(w)=I$ for
 Girth hygiene for gf2e64: exhaustive evidence supports girth $>6$; CI proves no $H(w)=I$ for $1\le|w|\le 4$ with correct checks (odd lengths, involutions, duplicate digests).
 
 ---

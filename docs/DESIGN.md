@@ -25,7 +25,7 @@ flowchart TB
 
 A Merkle tree over fixed-size chunks also updates in $O(\log N)$, but its root depends on chunking and tree shape unless positions are canonicalized (tries, Prolly trees, …). Seqhash gives a canonical root for **raw sequence order** without fixing a chunking.
 
-**Framing** ([SPEC §5](SPEC.md#5-element-framing-lists-and-sequences-of-blobs)) is required for lists of blobs so that `["ab","c"]` and `["a","bc"]` differ.
+**Framing** ([SPEC §5](gf2e64/SPEC.md#5-element-framing-lists-and-sequences-of-blobs)) is required for lists of blobs so that `["ab","c"]` and `["a","bc"]` differ.
 
 ---
 
@@ -37,7 +37,7 @@ A rope stores a string as a balanced tree of chunks. Putting a seqhash product i
 
 **Zed** (the editor by [Zed Industries](https://zed.dev)) uses a structure called **SumTree**: a copy-on-write B+ tree whose leaves hold items and whose every node stores a **Summary**—anything that forms a monoid under `add_summary` (`zed-sum-tree` / in-tree `sum_tree` crate). Zed’s rope is a SumTree of text chunks; summaries currently track things like length and newline counts so the editor can seek in $O(\log N)$. Seqhash fits as **one more summary component**: each chunk contributes $H(\mathrm{frame}(\mathrm{chunk}))$ (or $H(\mathrm{chunk})$ if chunking is itself the framing), and internal nodes multiply child digests. This document does not claim Zed has adopted seqhash; it only notes the API match.
 
-**Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$, a succinct repeat is exactly the object order attacks exploit ([SECURITY §5.3](SECURITY.md#53-smooth-order--succinct-collisions-the-real-dent)). If a rope representation includes repeat nodes, either expand before hashing or refuse to accept unexpanded repeats when verifying a digest against SPEC.
+**Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$, a succinct repeat is exactly the object order attacks exploit ([SECURITY §5.3](gf2e64/SECURITY.md#53-smooth-order--succinct-collisions-the-real-dent)). If a rope representation includes repeat nodes, either expand before hashing or refuse to accept unexpanded repeats when verifying a digest against SPEC.
 
 ### 2.2 Replica sync (range-based set reconciliation)
 
@@ -101,7 +101,11 @@ $$
 P' \;=\; \mathrm{root}\cdot S'^{-1}\cdot H(R')^{-1}\cdot H(L')^{-1}.
 $$
 
-The check passes. The same inversion forges membership proofs. In a Merkle tree, $H(\mathrm{left}\|\mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product.
+The check passes. The same inversion forges membership proofs—and **also forges edit-transition proofs**. Suppose a light client holds a trusted `root` and an untrusted server claims “I replaced $x$ with $y$” (or “I inserted $y$”) by providing opaque prefix/suffix products $(P, S)$ satisfying $P\cdot H(x)\cdot S = \mathrm{root}$ and $\mathrm{root}' = P\cdot H(y)\cdot S$. The server can pick any fake $S'$ and solve $P' = \mathrm{root}\cdot S'^{-1}\cdot H(x)^{-1}$, fabricating a transition for an element $x$ that was never in the sequence at all.
+
+In a Merkle tree, $H(\mathrm{left}\|\mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product. This draws a sharp boundary:
+- **$O(\log N)$ edit work and $O(1)$ tree-agnostic boundary state** (maintaining a canonical digest across insertions/deletions in *any* balanced tree without fixing chunk boundaries): **yes**, this is where seqhash outperforms fixed-chunk Merkle trees and avoids Prolly-tree $O(\log N)$ boundary spines.
+- **Adversarial $O(\log N)$ light-client trust** (verifying edits/membership/absence from an untrusted server holding only `root`): **no** with bare products; that requires either per-node binding proofs (§4.2) or a content-defined Merkle tree (Prolly / Merkle search tree).
 
 ### 4.2 Per-node sortedness proofs (proof-carrying data)
 
@@ -136,7 +140,7 @@ Seqhash’s niche versus these is not “better absence proofs.” It is **canon
 
 ## 5. Framing in practice
 
-- Lists of variable-length blobs: varint length prefix ([SPEC §5](SPEC.md#5-element-framing-lists-and-sequences-of-blobs)).
+- Lists of variable-length blobs: varint length prefix ([SPEC §5](gf2e64/SPEC.md#5-element-framing-lists-and-sequences-of-blobs)).
 - Rows in a table: encode each row with a deterministic schema codec, then frame.
 - Text ropes: either hash chunk bytes directly (chunk boundaries become part of the *sequence of chunks*, not of the character string—peers must share chunking) or hash the character sequence with a leaf per character/rune (expensive) or per fixed-size block of the logical string (block boundaries defined in string index space, not rope shape).
 - Always document whether the digest is over logical content or over a particular chunking.
@@ -176,7 +180,7 @@ Adversarial collision cost is about $2^{32}$ for short messages ([gf2e64/SECURIT
 2. Frame variable-length elements.
 3. Do not expose a verification API that accepts succinct repeats.
 4. Do not advertise opaque product paths as membership/absence proofs without per-node binding proofs.
-5. For secret inputs, implement constant-time table access ([SPEC §7.2](SPEC.md#72-constant-time-secret-inputs)).
+5. For secret inputs, implement constant-time table access ([SPEC §7.2](gf2e64/SPEC.md#72-constant-time-secret-inputs)).
 6. Version the table domain string when parameters change.
 
 ---

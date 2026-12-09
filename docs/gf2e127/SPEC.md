@@ -145,7 +145,7 @@ constant-time.
 | Collision resistance at $\sim 2^{128}$ | **No.** Mullan–Tsaban / Petit $\sim 2^{63.5}$. |
 | Collision resistance at $\sim 2^{64}$ | Design target against known generic SL₂ attacks, **not a proof**. |
 | Unrestricted succinct repeats | **Broken in $O(1)$** in any finite group; API must reject $(w,k)$ verification. |
-| Preimage / second-preimage | Heuristically subexponential (FPPR); concrete cost at $n=127$ unknown. May compete with $2^{63.5}$. |
+| Preimage / second-preimage | **Capped at $\sim 2^{66}$–$2^{68}$ precomp + ms online.** Because DLP in $\mathbb{F}_{2^{127}}^*$ is sub-second (Coppersmith 1984 / FFS), the Bruhat + Borel + DLP attack ([gf2e64 SECURITY §5.8](../gf2e64/SECURITY.md)) inverts arbitrary targets (including $H(z)=I$) in ms after one-time Borel precomputation—even without FPPR. Char-2 FPPR may also compete. |
 | Direct-product hedges | **Not** a $\sqrt{C_A C_B}$ security multiplier; composition costs $\sim C_A+C_B$. |
 | MAC / PRF / opaque product binding | **No** (homomorphism). |
 
@@ -159,7 +159,7 @@ with a conventional hash when adversarial binding is required.
 ## 9. Open questions / may change before gf2e127-v1.0
 
 1. Freeze 48-byte wire encoding vs keep 64-byte.
-2. ~128-bit class: larger binary field, **prime-field** SL2 (avoids char-2 FPPR), SL₃ — not a naive dual product.
+2. ~128-bit class: **prime-field** $\mathrm{SL}(2,\mathbb{F}_p)$ with $p\approx 2^{256}$ — see new draft construction **[fp256](../fp256/SPEC.md)** (avoids char-2 DLP/FPPR and pushes Borel/Mullan–Tsaban to $\ge 2^{128}$).
 3. Concrete FPPR cost estimate at $n=127$ before advertising $2^{64}$.
 4. Girth certificate depth in CI vs offline.
 5. Final context string name when leaving draft status.
