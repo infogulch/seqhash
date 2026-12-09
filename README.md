@@ -2,8 +2,8 @@
 
 A non-commutative monoid homomorphism into $2\times 2$ matrix groups: $H(x \| y) = H(x)\cdot H(y)$
 with $H(\varepsilon) = I$. Deliberately extensible on both the **left** and the **right**, giving
-**canonical, tree-shape-independent digests** with $O(1)$ per-node state and $O(\log N)$ edits on
-any balanced tree.
+**canonical, tree-shape-independent digests** with $O(1)$ per-node state, $O(\log N)$ edits on
+any balanced tree, and **$O(1)$-in-$N$ light-client verification** when paired with recursive PCD.
 
 **Start here:** [docs/WRITEUP.md](docs/WRITEUP.md) — full technical report, attacks, theoretical
 limits, and apples-to-apples benchmarks against a plain BLAKE3 Merkle rope.
