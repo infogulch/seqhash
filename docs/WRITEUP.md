@@ -10,9 +10,9 @@ Standard cryptographic hashes (SHA-256, BLAKE3) are one-way and tree- or stream-
 
 What if a hash is deliberately a **non-commutative monoid homomorphism**:
 
-$$
-H(x \| y) \;=\; H(x) \cdot H(y), \qquad H(\varepsilon) \;=\; I,
-$$
+```math
+H(x \Vert y) = H(x) \cdot H(y), \qquad H(\varepsilon) = I,
+```
 
 so that *any* parenthesization, tree rotation, split, or concat produces the **exact same digest** with $O(1)$ per-node state and $O(\log N)$ updates?
 
@@ -25,15 +25,15 @@ This note summarizes what broke when we tried to build that using $2\times 2$ ma
 ### 2.1 Non-invertible rings degenerate to zero
 An early 2021 prototype hashed elements into $8\times 8$ matrices over $\mathbb{Z}/256\mathbb{Z}$. Within twenty minutes of publication, poncho pointed out that singular matrices collapse rank irreversibly: multiplying ~3,000 *unmalicious* random matrices already yielded the all-zero matrix. Moving into a group ($\mathrm{GL}_n$ / $\mathrm{SL}_n$ over a field) eliminates degeneration.
 
-### 2.2 Binary fields ($\mathrm{GL}(2, \mathbb{F}_{2^{64}})$ and $\mathrm{SL}(2, \mathbb{F}_{2^{127}})$) fail faster than birthday
+### 2.2 Binary fields (`gf2e64` and `gf2e127`) fail faster than birthday
 Our first frozen construction, **`gf2e64`**, maps each byte to a BLAKE3-derived matrix in $\mathrm{GL}(2, \mathbb{F}_{2^{64}})$ filtered for irreducible characteristic polynomials (32-byte digests, ~141 MB/s with PCLMULQDQ). Despite passing table hygiene (0/32,640 commuting pairs, girth $> 6$), four attacks dismantle adversarial claims:
 
-1. **Smooth-order & central collisions:** $2^{64}-1 = 3\cdot 5\cdot 17\cdot 257\cdot 641\cdot 65537\cdot 6700417$ is smooth. Any split word $w$ satisfies $H(w)^{2^{64}-1} = I$, breaking **unrestricted succinct repeats `(w, k)` in $O(1)$**. For explicit messages, projective-order central hits ($H(w)^D = \lambda I \implies H(w^D\|u) = H(u\|w^D)$) cost $\sim 2q/D$ ($\approx 2^{35.3}$ at 4 GiB; concrete length-5 hit `f78d324552` measured).
+1. **Smooth-order & central collisions:** $2^{64}-1 = 3\cdot 5\cdot 17\cdot 257\cdot 641\cdot 65537\cdot 6700417$ is smooth. Any split word $w$ satisfies $H(w)^{2^{64}-1} = I$, breaking **unrestricted succinct repeats `(w, k)` in $O(1)$**. For explicit messages, projective-order central hits ($H(w)^D = \lambda I \implies H(w^D \Vert u) = H(u \Vert w^D)$) cost $\sim 2q/D$ ($\approx 2^{35.3}$ at 4 GiB; concrete length-5 hit `f78d324552` measured).
 2. **Mullan–Tsaban short collisions:** Generic birthday on $\mathbb{P}^1(\mathbb{F}_q)$ finds Borel words fixing $\infty$ in $O(\sqrt{q})$, yielding explicit $\sim 1$ KiB collisions in **$\sim 2^{32}$** work on `gf2e64` and **$\sim 2^{63.5}$** on `gf2e127` ($\mathrm{SL}(2, \mathbb{F}_{2^{127}})$).
 3. **Elementary Bruhat + Borel + DLP preimages (no FPPR needed):** Even without characteristic-2 polynomial-system factoring (FPPR/Petit), combining Mullan–Tsaban's Borel step with easy finite-field DLP and the Bruhat decomposition $T = B_1 M_0 B_2$ breaks preimages, universal relations $H(z)=I$, and chosen-prefix collisions:
    - *One-time precomputation:* find $m \approx 100\text{–}250$ Borel words $w_i$ fixing $\infty$ ($\sim \sqrt{m\cdot q}$ work: $\sim 2^{35}\text{–}2^{37}$ on `gf2e64`, $\sim 2^{66}\text{–}2^{68}$ on `gf2e127`).
    - *Trivial diagonal DLP:* compute discrete logs of diagonal entries in $\mathbb{F}_q^*$—milliseconds via Pohlig–Hellman for $\mathbb{F}_{2^{64}}^*$, and **sub-second via Coppersmith (1984) / Function Field Sieve for $\mathbb{F}_{2^{127}}^*$**.
-   - *Bruhat factorization:* fix any generator $M_0 = \bigl(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\bigr)$ ($c\neq 0$). In $B_1 M_0 B_2 = T$, both $(2,1) = \beta_1 c \alpha_2$ and $\det$ depend *only* on the diagonals of $B_1, B_2$. A small modular subset-sum over the $w_i$ matches them in milliseconds.
+   - *Bruhat factorization:* fix any generator $M_0 = \bigl(\begin{smallmatrix}a & b \cr c & d\end{smallmatrix}\bigr)$ ($c\neq 0$). In $B_1 M_0 B_2 = T$, both $(2,1) = \beta_1 c \alpha_2$ and $\det$ depend *only* on the diagonals of $B_1, B_2$. A small modular subset-sum over the $w_i$ matches them in milliseconds.
    - *$\mathbb{F}_2$-linear adjustment:* using $u_1 = w_1 w_2$ and $u_2 = w_2 w_1$ (identical diagonal $(\alpha,\beta)$, distinct top-right entries), appending $\prod_{i=0}^{n-1} u_{s_i}$ spans all of $\mathbb{F}_{2^n}$ linearly over $\mathbb{F}_2$. Two $n\times n$ linear solves match $(1,1)$ and $(2,2)$ exactly; $(1,2)$ follows from $\det$ and $t_{21}\neq 0$.
    - *Result:* after one-time precomputation, **arbitrary $\sim 3\text{–}4$ KiB preimages on `gf2e64` take milliseconds**, and **`gf2e127` preimage resistance is capped at $\sim 2^{66}\text{–}2^{68}$**.
 
@@ -47,26 +47,26 @@ Our first frozen construction, **`gf2e64`**, maps each byte to a BLAKE3-derived 
 
 ## 3. Prime-Field `fp256` and the 3-Mul Shear-Triple Map
 
-To push both Mullan–Tsaban and Bruhat+Borel precomputation to $\sim 2^{128}$ while escaping characteristic-2 DLP and FPPR factoring, we move to the simple group $\mathrm{PSL}(2, \mathbb{F}_p) = \mathrm{SL}(2, \mathbb{F}_p)/\{\pm I\}$ over:
+To push both Mullan–Tsaban and Bruhat+Borel precomputation to $\sim 2^{128}$ while escaping characteristic-2 DLP and FPPR factoring, we move to the simple group $\mathrm{PSL}(2, \mathbb{F}_p) = \mathrm{SL}(2, \mathbb{F}_p)/\lbrace\pm I\rbrace$ over:
 
-$$
-p \;=\; 2^{256} - 607613 \;=\; \mathtt{0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6ba83}.
-$$
+```math
+p = 2^{256} - 607613 = \mathtt{0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6ba83}.
+```
 
 $c = 607613 = \mathtt{0x9457d}$ (20 bits) is the smallest $c > 0$ such that $p$, $q_1 = (p-1)/2$ (255-bit), and $q_2 = (p+1)/12$ (253-bit) pass 31-base Miller–Rabin and Baillie–PSW strong Lucas probable-primality tests (formal primality certificate deferred until leaving draft). Pseudo-Mersenne reduction (`2^256 ≡ c mod p`) takes 4 `u64×u64` multiplies plus one small fold in pure safe Rust.
 
 ### Element mode: 3 multiplications, zero inversions
 For ordered sequences of records (DB rows, logs, ropes of chunks), per-byte matrix multiplication is slow (~6.7 MB/s in safe Rust). Instead, **`fp256::hash_element`** derives three uniform field elements $(x, y, z) \in \mathbb{F}_p^3$ with $y \neq 0$ (explicitly rejected if $y=0$) from BLAKE3 and multiplies three elementary shears:
 
-$$
-E(e) \;=\; \begin{pmatrix}1 & x \\ 0 & 1\end{pmatrix}
-           \begin{pmatrix}1 & 0 \\ y & 1\end{pmatrix}
-           \begin{pmatrix}1 & z \\ 0 & 1\end{pmatrix}
-     \;=\; \begin{pmatrix}1 + xy & x + z + xyz \\ y & 1 + yz\end{pmatrix} \pmod p.
-$$
+```math
+E(e) = \begin{pmatrix}1 & x \\ 0 & 1\end{pmatrix}
+       \begin{pmatrix}1 & 0 \\ y & 1\end{pmatrix}
+       \begin{pmatrix}1 & z \\ 0 & 1\end{pmatrix}
+     = \begin{pmatrix}1 + xy & x + z + xyz \\ y & 1 + yz\end{pmatrix} \pmod p.
+```
 
 - **Identically $\det = 1$** using only **3 field multiplications** (`xy`, `yz`, `xyz`) and **zero inversions or square roots**.
-- **Exact bijection** from $\{(x,y,z) \in \mathbb{F}_p^3 : y \neq 0\}$ onto $\{M \in \mathrm{SL}(2, \mathbb{F}_p) : c \neq 0\}$ ($1 - 1/p$ of the group), with unique inverse $y = c$, $x = (a-1)c^{-1}$, $z = (d-1)c^{-1}$. Note that $E$ itself is trivially invertible as a map; security rests on BLAKE3 preimage resistance for single elements and the word/factoring problem in $\mathrm{PSL}(2, \mathbb{F}_p)$ for products.
+- **Exact bijection** from $\lbrace(x,y,z) \in \mathbb{F}_p^3 : y \neq 0\rbrace$ onto $\lbrace M \in \mathrm{SL}(2, \mathbb{F}_p) : c \neq 0\rbrace$ ($1 - 1/p$ of the group), with unique inverse $y = c$, $x = (a-1)c^{-1}$, $z = (d-1)c^{-1}$. Note that $E$ itself is trivially invertible as a map; security rests on BLAKE3 preimage resistance for single elements and the word/factoring problem in $\mathrm{PSL}(2, \mathbb{F}_p)$ for products.
 - **Speed:** **~666 MB/s** on 1 KiB elements in pure safe Rust, and **7.17 µs/op** per AVL rope insert at $N = 10^6$ among trusting peers.
 
 *Honest caveat:* Cayley hashing in $\mathrm{PSL}(2, \mathbb{F}_p)$ has **no security reduction** to a standard assumption like DLP or SIS; $\sim 2^{128}$ is a design target against known attacks, not a theorem.
@@ -83,11 +83,11 @@ Suppose a light client trusts that $\mathrm{root} = H(10)H(20)H(30)H(40)$ commit
 
 Even in `fp256`, the server can insert $25$ at an **unsorted** slot—producing the exact hash of `[10, 25, 20, 30, 40]`—in nanoseconds. Let $A = H(10)$, $B = H(20)H(30)H(40)$, pick *any* $p < 25 < s$ (even the real neighbors $20, 30$), and set:
 
-$$
-P' \;=\; A \cdot H(p)^{-1}, \qquad S' \;=\; H(s)^{-1} \cdot B, \qquad \mathrm{root}' \;=\; A \cdot H(25) \cdot B.
-$$
+```math
+P' = A \cdot H(p)^{-1}, \qquad S' = H(s)^{-1} \cdot B, \qquad \mathrm{root}' = A \cdot H(25) \cdot B.
+```
 
-All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out. Computing the **algebraic matrix inverse** $\bigl(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\bigr)^{-1} = \bigl(\begin{smallmatrix}d&-b\\-c&a\end{smallmatrix}\bigr)$ takes **zero multiplications**, even though finding an explicit *preimage* of $H(p)^{-1}$ is targeted at $\sim 2^{128}$.
+All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out. Computing the **algebraic matrix inverse** $\bigl(\begin{smallmatrix}a & b \cr c & d\end{smallmatrix}\bigr)^{-1} = \bigl(\begin{smallmatrix}d & -b \cr -c & a\end{smallmatrix}\bigr)$ takes **zero multiplications**, even though finding an explicit *preimage* of $H(p)^{-1}$ is targeted at $\sim 2^{128}$.
 
 ### 4.2 Why you cannot just pick a "hard-to-invert" finite associative monoid
 Any fixed-size associative hash ($k$ bits) defines a finite monoid $M$ of size $\le 2^k$:
@@ -116,9 +116,9 @@ For an untrusted server serving positional reads/slices/inserts/deletes against 
   2. The circuit range-checks `count < 2^48` (allowing up to $2.8 \times 10^{14}$ leaves while preventing mod-$p$ wraparound). Any smooth-order collision with length $D < 2^{48}$ requires hitting projective order $\mid D$, which has probability $\sim D/(2q) < 2^{-209}$.
   3. Still, a prime-field curve-native PCD (e.g. Halo2/Pasta over a 255-bit prime $\mathbb{F}_r$) avoids extension-field structure entirely and is the cleaner production target if smoothness/Weil-descent risk is a concern.
 - **Elastic zero-root-change sharding:** $K$ servers can hold disjoint contiguous segments $S_1,\ldots,S_K$. When Shard 1 offloads a suffix subtree $M$ to Shard 2:
-  $$
-  (S_1' \cdot M) \cdot S_2 \;=\; S_1' \cdot (M \cdot S_2).
-  $$
+  ```math
+  (S_1' \cdot M) \cdot S_2 = S_1' \cdot (M \cdot S_2).
+  ```
   Shard 1 transfers `(M_data, M_proof)` directly to Shard 2: the interior of $M$ needs **zero re-proving**, Shard 2 only proves the $O(|\Delta \text{height}|)$ seam nodes where $M$ joins, and **`root_statement()` stays bit-identical** with zero notification to light clients. Light clients hold `(root.digest, root.count)` plus the fixed circuit verifier key (`CommonCircuitData` + `VerifierOnlyCircuitData`) and verify `insert(i, x)` / `delete(i)` / `read(i)` with at most 2 proofs (or `slice(i..j)` with 3)—**$O(1)$ in $N$ and $K$** (up to the $2^{48}$ element cap).
 
 ---

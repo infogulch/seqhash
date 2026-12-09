@@ -1,6 +1,6 @@
 # seqhash — Associative Hash for Ordered Sequences
 
-A non-commutative monoid homomorphism into $2\times 2$ matrix groups: $H(x \| y) = H(x)\cdot H(y)$
+A non-commutative monoid homomorphism into $2\times 2$ matrix groups: $H(x \Vert y) = H(x)\cdot H(y)$
 with $H(\varepsilon) = I$. Deliberately extensible on both the **left** and the **right**, giving
 **canonical, tree-shape-independent digests** with $O(1)$ per-node state, $O(\log N)$ edits on
 any balanced tree, and **$O(1)$-in-$N$ light-client verification** when paired with recursive PCD.

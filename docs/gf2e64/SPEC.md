@@ -13,7 +13,7 @@ This document specifies `gf2e64`, an associative sequence hash: a monoid homomor
 | Field | $\mathbb{F} = \mathbb{F}_{2^{64}} = \mathbb{F}_2[x]/(p(x))$ |
 | Modulus | $p(x) = x^{64} + x^4 + x^3 + x + 1$ (irreducible; checked by Rabin's test in the reference implementation) |
 | Representation | Bit $i$ of a 64-bit word is the coefficient of $x^i$ |
-| Alphabet | Bytes $\{0,\ldots,255\}$ |
+| Alphabet | Bytes $\lbrace 0,\ldots,255 \rbrace$ |
 | Target monoid | $\mathrm{GL}(2,\mathbb{F})$ under matrix multiplication |
 | Output size | 256 bits (four field elements) |
 | Table domain string | `"Associative sequence hash 2x2 v1"` (UTF-8, exact) |
@@ -26,35 +26,35 @@ Fix a public table $M_0,\ldots,M_{255} \in \mathrm{GL}(2,\mathbb{F})$ generated 
 
 For a byte string $b_1 b_2 \ldots b_n$,
 
-$$
-H(b_1\ldots b_n) \;=\; M_{b_1}\, M_{b_2}\, \cdots\, M_{b_n}.
-$$
+```math
+H(b_1 \ldots b_n) = M_{b_1} M_{b_2} \cdots M_{b_n}.
+```
 
 The empty string hashes to the identity:
 
-$$
-H(\varepsilon) \;=\; I \;=\; \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}.
-$$
+```math
+H(\varepsilon) = I = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}.
+```
 
-**Associativity.** For any split of the input, $H(xy) = H(x)\,H(y)$. Order is preserved because matrix multiplication does not commute in general.
+**Associativity.** For any split of the input, $H(xy) = H(x) H(y)$. Order is preserved because matrix multiplication does not commute in general.
 
 ---
 
 ## 3. Table generation
 
-The table is derived with BLAKE3 in `derive_key` mode. For each byte $b \in \{0,\ldots,255\}$:
+The table is derived with BLAKE3 in `derive_key` mode. For each byte $b \in \lbrace 0,\ldots,255 \rbrace$:
 
 1. Set key material to the single byte $b$.
 2. Set the context string to exactly `Associative sequence hash 2x2 v1`.
 3. Read the BLAKE3 XOF in successive **32-byte blocks**.
 4. Interpret a block as four little-endian `u64` field elements in row-major order:
-   $$
+   ```math
    \begin{pmatrix} a & b \\ c & d \end{pmatrix}.
-   $$
+   ```
 5. **Accept** the first block whose characteristic polynomial
-   $$
-   \chi(\lambda) \;=\; \lambda^2 + (a+d)\lambda + (ad+bc)
-   $$
+   ```math
+   \chi(\lambda) = \lambda^2 + (a+d)\lambda + (ad+bc)
+   ```
    is **irreducible** over $\mathbb{F}$. Reject the whole block otherwise and try the next.
 
 In Python's `blake3` package this is:
@@ -69,9 +69,9 @@ Write $\chi(\lambda) = \lambda^2 + t\lambda + n$ with $t = a+d$ and $n = ad+bc$ 
 
 - If $t = 0$, then $\chi$ is a square in $\mathbb{F}[\lambda]$ and is **reducible**.
 - If $t \neq 0$, substitute $\lambda = t\cdot u$ to obtain the Artin–Schreier form $u^2 + u + n/t^2$. This is irreducible over $\mathbb{F}_{2^{64}}$ if and only if the absolute trace
-  $$
-  \mathrm{Tr}\!\left(\frac{n}{t^2}\right) \;=\; 1,
-  $$
+  ```math
+  \mathrm{Tr}\left(\frac{n}{t^2}\right) = 1,
+  ```
   where $\mathrm{Tr}(z) = z + z^2 + z^{2^2} + \cdots + z^{2^{63}} \in \mathbb{F}_2$.
 
 An irreducible characteristic polynomial already forces $\det \neq 0$, so a separate determinant check is redundant; the reference implementation asserts it anyway.
@@ -99,7 +99,7 @@ Histogram: `{0:128, 1:61, 2:42, 3:13, 4:7, 5:2, 6:3}`. Any party can re-derive t
 
 ## 4. Serialization
 
-A matrix $\begin{pmatrix} a & b \\ c & d \end{pmatrix}$ serializes as 32 bytes: $a\|b\|c\|d$, each element an 8-byte **little-endian** unsigned integer. The identity serializes as
+A matrix $\begin{pmatrix} a & b \cr c & d \end{pmatrix}$ serializes as 32 bytes: $a \Vert b \Vert c \Vert d$, each element an 8-byte **little-endian** unsigned integer. The identity serializes as
 
 ```
 0100000000000000000000000000000000000000000000000100000000000000
@@ -111,22 +111,22 @@ A matrix $\begin{pmatrix} a & b \\ c & d \end{pmatrix}$ serializes as 32 bytes: 
 
 The byte-string hash alone does not distinguish concatenations of parts. Unframed,
 
-$$
-H(\mathtt{ab})\,H(\mathtt{c}) \;=\; H(\mathtt{a})\,H(\mathtt{bc}) \;=\; H(\mathtt{abc}).
-$$
+```math
+H(\mathtt{ab}) H(\mathtt{c}) = H(\mathtt{a}) H(\mathtt{bc}) = H(\mathtt{abc}).
+```
 
 For hashing an ordered list of byte strings $(e_1,\ldots,e_m)$, define a uniquely decodable framing and hash the concatenation of frames:
 
-$$
-\mathrm{frame}(e) \;=\; \mathrm{varint}(|e|) \,\|\, e,
-$$
+```math
+\mathrm{frame}(e) = \mathrm{varint}(|e|) \Vert e,
+```
 
-$$
-H_{\mathrm{list}}(e_1,\ldots,e_m) \;=\; H\bigl(\mathrm{frame}(e_1)\,\|\,\cdots\,\|\,\mathrm{frame}(e_m)\bigr)
-\;=\; \prod_{i=1}^{m} H\bigl(\mathrm{frame}(e_i)\bigr).
-$$
+```math
+H_{\mathrm{list}}(e_1,\ldots,e_m) = H\bigl(\mathrm{frame}(e_1) \Vert \cdots \Vert \mathrm{frame}(e_m)\bigr)
+= \prod_{i=1}^{m} H\bigl(\mathrm{frame}(e_i)\bigr).
+```
 
-**Varint:** **minimal** unsigned LEB128 (Protocol Buffers / DWARF style): each byte contributes seven data bits in the low bits, with the high bit set on all bytes except the last. Overlong encodings MUST be rejected by strict parsers. Examples: $0\mapsto\mathtt{0x00}$, $127\mapsto\mathtt{0x7f}$, $128\mapsto\mathtt{0x80\ 0x01}$, $300\mapsto\mathtt{0xac\ 0x02}$.
+**Varint:** **minimal** unsigned LEB128 (Protocol Buffers / DWARF style): each byte contributes seven data bits in the low bits, with the high bit set on all bytes except the last. Overlong encodings MUST be rejected by strict parsers. Examples: `0` → `0x00`, `127` → `0x7f`, `128` → `0x80 0x01`, `300` → `0xac 0x02`.
 
 This is **not** Git’s ofs-delta varint (big-endian with a +1 quirk).
 
@@ -171,7 +171,7 @@ Once the table is fixed, the algorithm has no data-dependent branches. **Table l
 
 ### Claims (narrow)
 
-- $H$ is a monoid homomorphism $(\{0,\ldots,255\}^*,\,\|\,) \to (\mathrm{GL}(2,\mathbb{F}),\,\cdot)$.
+- $H$ is a monoid homomorphism $(\lbrace 0,\ldots,255 \rbrace^*, \Vert) \to (\mathrm{GL}(2,\mathbb{F}), \cdot)$.
 - The table is reproducible from the public algorithm and domain string.
 - With correct framing, distinct framed lists produce distinct byte strings as input to $H$.
 
@@ -184,9 +184,9 @@ Seqhash table v1 **must not** be treated as providing:
 | Collision resistance | **No claim.** Best known: $\sim 2^{32}$ short explicit (MT/Petit / central curve); unrestricted succinct repeats **O(1)**; see [SECURITY.md](SECURITY.md). |
 | Preimage / second-preimage | **No claim (broken).** Elementary Bruhat + Borel + $\mathbb{F}_{2^{64}}^*$ DLP gives $\sim 2^{35}$–$2^{37}$ one-time precomp + ms online for explicit $\sim 3$–$4$ KiB preimages, universal relations $H(z)=I$, and chosen-prefix collisions ([SECURITY.md](SECURITY.md) §5.8). |
 | MAC / PRF security | **No.** The map is a public monoid hom, not a keyed PRF. |
-| Resistance to length extension | **No.** $H(x\|y) = H(x)\,H(y)$ by design. |
-| Binding of opaque partial products | **No.** Given root $R$ and any suffix factor $S$, a prover can solve $P' = R\,S^{-1}\,H(R_{\mathrm{leaf}})^{-1}\cdots$ for a forged prefix product. Membership / absence proofs over opaque node products are forgeable without per-node binding proofs. |
-| Invertibility safety | Matrices are invertible. From $H(x)$ and $H(xy)$ one recovers $H(y) = H(x)^{-1}\,H(xy)$. |
+| Resistance to length extension | **No.** $H(x \Vert y) = H(x) H(y)$ by design. |
+| Binding of opaque partial products | **No.** Given root $R$ and any suffix factor $S$, a prover can solve $P' = R S^{-1} H(R_{\mathrm{leaf}})^{-1} \cdots$ for a forged prefix product. Membership / absence proofs over opaque node products are forgeable without per-node binding proofs. |
+| Invertibility safety | Matrices are invertible. From $H(x)$ and $H(xy)$ one recovers $H(y) = H(x)^{-1} H(xy)$. |
 
 ### Mandatory application rules
 

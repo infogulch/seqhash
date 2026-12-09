@@ -91,32 +91,32 @@ A practical deployment pattern among trusting peers:
 
 Suppose a verifier is shown $(P, L, R, S)$ and checks
 
-$$
-P\cdot H(L)\cdot H(R)\cdot S \;=\; \mathrm{root}
-$$
+```math
+P \cdot H(L) \cdot H(R) \cdot S = \mathrm{root}
+```
 
 as an “absence proof” that nothing lies between neighbours $L$ and $R$. Because every factor lives in a group, a cheater picks any $L',R',S'$ that pass local checks and solves
 
-$$
-P' \;=\; \mathrm{root}\cdot S'^{-1}\cdot H(R')^{-1}\cdot H(L')^{-1}.
-$$
+```math
+P' = \mathrm{root} \cdot S'^{-1} \cdot H(R')^{-1} \cdot H(L')^{-1}.
+```
 
 The check passes. The same inversion forges membership proofs—and **also forges sorted-insertion and edit-transition proofs**, even in `fp256`.
 
-**Concrete sorted-insertion forgery.** Suppose the true sorted index is `[10, 20, 30, 40]` with $\mathrm{root} = H(10)\,H(20)\,H(30)\,H(40)$, and a light client asks an untrusted server to insert $x = 25$. The client verifies three checks on the server’s reply $(\mathrm{root}', p, s, P, S)$:
+**Concrete sorted-insertion forgery.** Suppose the true sorted index is `[10, 20, 30, 40]` with $\mathrm{root} = H(10) H(20) H(30) H(40)$, and a light client asks an untrusted server to insert $x = 25$. The client verifies three checks on the server’s reply $(\mathrm{root}', p, s, P, S)$:
 1. $p < x < s$,
 2. $P\cdot H(p)\cdot H(s)\cdot S = \mathrm{root}$, and
 3. $\mathrm{root}' = P\cdot H(p)\cdot H(x)\cdot H(s)\cdot S$.
 
-To insert $25$ at an **unsorted** position—producing the exact valid hash of `[10, 25, 20, 30, 40]`—the server splits $\mathrm{root} = A\cdot B$ with $A = H(10)$ and $B = H(20)\,H(30)\,H(40)$, picks any $p < 25 < s$ (even the real neighbors $p = 20, s = 30$), and computes in $O(1)$ time:
+To insert $25$ at an **unsorted** position—producing the exact valid hash of `[10, 25, 20, 30, 40]`—the server splits $\mathrm{root} = A\cdot B$ with $A = H(10)$ and $B = H(20) H(30) H(40)$, picks any $p < 25 < s$ (even the real neighbors $p = 20, s = 30$), and computes in $O(1)$ time:
 
-$$
-P' \;=\; A\cdot H(p)^{-1}, \qquad S' \;=\; H(s)^{-1}\cdot B, \qquad \mathrm{root}' \;=\; A\cdot H(25)\cdot B.
-$$
+```math
+P' = A \cdot H(p)^{-1}, \qquad S' = H(s)^{-1} \cdot B, \qquad \mathrm{root}' = A \cdot H(25) \cdot B.
+```
 
 All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out: $P' H(p) H(s) S' = A B = \mathrm{root}$ and $P' H(p) H(25) H(s) S' = A H(25) B$. Because $P'$ and $S'$ are statistically indistinguishable from genuine prefix/suffix matrices in $\mathrm{PSL}(2,\mathbb{F}_p)$, no check on opaque group elements can detect the forgery. Note the distinction between the two kinds of inverse: computing the *algebraic matrix inverse* $M^{-1}$ is $O(1)$ (zero multiplications in $\mathrm{SL}_2$), whereas finding an *explicit preimage* $y$ with $H(y) = H(x)^{-1}$ is $\ge 2^{128}$ in `fp256` (and broken at $\sim 2^{35}$–$2^{37}$ precomp in `gf2e64`). Bare opaque-product checks only need the algebraic inverse.
 
-In a Merkle tree, $H(\mathrm{left}\|\mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product. This draws a sharp boundary:
+In a Merkle tree, $H(\mathrm{left} \Vert \mathrm{right})$ is not invertible, so siblings bind. Here the “root” is only a product. This draws a sharp boundary:
 - **$O(\log N)$ edit work and $O(1)$ tree-agnostic boundary state** (maintaining a canonical digest across insertions/deletions in *any* balanced tree without fixing chunk boundaries): **yes**, this is where seqhash outperforms fixed-chunk Merkle trees and avoids Prolly-tree $O(\log N)$ boundary spines.
 - **Adversarial $O(\log N)$ light-client trust** (verifying edits/membership/absence from an untrusted server holding only `root`): **no** with bare products; that requires either per-node binding proofs (§4.2) or a content-defined Merkle tree (Prolly / Merkle search tree).
 
@@ -178,9 +178,9 @@ holding contiguous segments $S_1, \ldots, S_K$ of a large sequence:
 
 - **Zero-root-change shard migration:** If Shard 1 gets hot and offloads a suffix subtree $M$ to
   Shard 2, associativity guarantees
-  $$
-  (S_1' \cdot M) \cdot S_2 \;=\; S_1' \cdot (M \cdot S_2).
-  $$
+  ```math
+  (S_1' \cdot M) \cdot S_2 = S_1' \cdot (M \cdot S_2).
+  ```
   Shard 1 already holds the valid PCD proof for $M$ in its local rope; it hands `(M_data, M_proof)`
   to Shard 2, which prepends $M$ locally—with **zero re-proving of $M$**, **zero light-client
   notification**, and **zero change to `root.digest`**.

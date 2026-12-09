@@ -54,13 +54,13 @@ apply if any party becomes malicious.
 
 Let $q = 2^{64}$. Verified factorizations:
 
-$$
+```math
 \begin{align*}
 q-1 &= 3\cdot 5\cdot 17\cdot 257\cdot 641\cdot 65537\cdot 6700417,\\
 q+1 &= 274177\cdot 67280421310721,\\
 q^2-1 &= (q-1)(q+1)\quad\text{(nine prime factors; largest }\approx 2^{45.94}\text{)}.
 \end{align*}
-$$
+```
 
 Note: $3\cdot 5\cdot 17\cdot 257\cdot 641\cdot 65537 \approx 2^{41.32}$, **not** $2^{32}-1$. ($641$ divides $2^{32}+1$.)
 
@@ -77,7 +77,7 @@ Discrete logs in $\mathbb{F}_{q^2}^*$ are easy by Pohlig–Hellman (largest fact
 
 **Determinant homomorphism and SL(2).** In characteristic 2 every nonzero field element has a
 unique square root (Frobenius is bijective), so
-$\mathrm{GL}(2,\mathbb{F}_q)=\{\,sI:s\in\mathbb{F}_q^*\,\}\cdot\mathrm{SL}(2,\mathbb{F}_q)$
+$\mathrm{GL}(2,\mathbb{F}_q)=\lbrace sI:s\in\mathbb{F}_q^*\rbrace\cdot\mathrm{SL}(2,\mathbb{F}_q)$
 with unique $s=\sqrt{\det M}$. Thus $\det\circ H$ is a free abelian component of the digest.
 It is preserved by any reordering that preserves the multiset of per-byte determinants.
 Collisions on this 64-bit projection cost about a birthday on $\mathbb{F}_q^*$ ($\sim 2^{32}$);
@@ -102,7 +102,7 @@ would not by itself raise the cost of the attacks in §5.
 
 **Hard weaknesses (design or measured):**
 
-- Full malleability / length extension: $H(x\|y)=H(x)H(y)$.
+- Full malleability / length extension: $H(x \Vert y) = H(x)H(y)$.
 - Invertibility: $H(y)=H(x)^{-1}H(xy)$.
 - Smooth order of $\mathrm{GL}(2,\mathbb{F}_q)$ subgroups → order attacks (§5).
 - Opaque partial products do not bind (§DESIGN.md).
@@ -139,11 +139,11 @@ Every split word $w$ satisfies $H(w)^{q-1}=I$ (verified by fast exp on concrete 
 
 Model (**estimate**): a random word is split with probability $\approx 1/2$; then
 
-$$
-\mathrm{P}(\mathrm{order}\mid D) \;\approx\; \tfrac12\left(\frac{D}{q-1}\right)^2,
+```math
+\mathrm{P}(\mathrm{order}\mid D) \approx \tfrac12\left(\frac{D}{q-1}\right)^2,
 \qquad
-\mathrm{work} \;\approx\; 2\Big/\left(\frac{D}{q-1}\right)^2.
-$$
+\mathrm{work} \approx 2\Big/\left(\frac{D}{q-1}\right)^2.
+```
 
 | Target $D$ | $\approx 2^{\cdot}$ | Work (est.) | Expanded message (est.) |
 |---|---|---|---|
@@ -187,15 +187,15 @@ A search for $D\approx 2^{48}$ ran for 8 minutes ($\approx 2^{28.25}$ trials at 
 A weaker condition than $H(w)^k=I$ still yields a useful collision: if $H(w)^k=\lambda I$ is
 **central** (a scalar matrix), then $H(w)^k$ commutes with every matrix, so for any string $u$,
 
-$$
-H(w^k\|u)\;=\;H(u\|w^k).
-$$
+```math
+H(w^k \Vert u) = H(u \Vert w^k).
+```
 
 For a split word the projective order is $\mathrm{ord}(a/b)$ where $a,b$ are the eigenvalues.
 That ratio lies in a subfield isomorphic to $\mathbb{F}_{2^{32}}$ precisely when a cheap
 Frobenius test on $(\mathrm{trace},\det)$ holds. Expected hit rate $\approx 2^{-32}$ per random word.
 
-**Model (projective / central).** If $H(w)^D=\lambda I$, then $H(w^D\|u)=H(u\|w^D)$ for any $u$.
+**Model (projective / central).** If $H(w)^D=\lambda I$, then $H(w^D \Vert u)=H(u \Vert w^D)$ for any $u$.
 For $D$ dividing $q-1$ (split) or $q+1$ (nonsplit), the hit probability per random word is about
 $D/(2q)$, so work $\approx 2q/D$ and expanded size $\approx D\cdot|w|$ bytes. (Identity order
 $H(w)^D=I$ needs both eigenvalues in a subgroup and is roughly the square of that probability.)
@@ -277,16 +277,16 @@ decomposition:
 
 1. **One-time table precomputation:** Find $m \approx 100$–$250$ short positive words
    $w_1,\ldots,w_m$ fixing $\infty\in\mathbb{P}^1(\mathbb{F}_{2^{64}})$ (upper-triangular matrices
-   $H(w_i)=\bigl(\begin{smallmatrix}\alpha_i & * \\ 0 & \beta_i\end{smallmatrix}\bigr)$) by
+   $H(w_i)=\bigl(\begin{smallmatrix}\alpha_i & * \cr 0 & \beta_i\end{smallmatrix}\bigr)$) by
    matching $H(u)\cdot\infty = H(v)^{-1}\cdot\infty$. Cost: $\sim \sqrt{m\cdot q}\approx 2^{35}$–$2^{37}$
    with MITM (or $m\sqrt{q}$ memoryless).
 2. **Trivial diagonal DLP:** Compute discrete logs of $(\alpha_i,\beta_i)$ in $\mathbb{F}_{2^{64}}^*$
    via Pohlig–Hellman (largest factor $6700417\approx 2^{22.7}$; milliseconds).
-3. **Bruhat factorization $B_1 M_0 B_2 = T$:** Fix any generator $M_0=\bigl(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\bigr)$
+3. **Bruhat factorization $B_1 M_0 B_2 = T$:** Fix any generator $M_0=\bigl(\begin{smallmatrix}a & b \cr c & d\end{smallmatrix}\bigr)$
    (every generator has $c\neq 0$). For any target $T$ with $t_{21}\neq 0$ (if $t_{21}=0$, e.g.
    $T=I$, pick a byte $b_1$, target $T' = T M_{b_1}^{-1}$, and append $b_1$), upper-triangular
-   $B_1=\bigl(\begin{smallmatrix}\alpha_1&x_1\\0&\beta_1\end{smallmatrix}\bigr)$ and
-   $B_2=\bigl(\begin{smallmatrix}\alpha_2&x_2\\0&\beta_2\end{smallmatrix}\bigr)$ satisfy
+   $B_1=\bigl(\begin{smallmatrix}\alpha_1 & x_1 \cr 0 & \beta_1\end{smallmatrix}\bigr)$ and
+   $B_2=\bigl(\begin{smallmatrix}\alpha_2 & x_2 \cr 0 & \beta_2\end{smallmatrix}\bigr)$ satisfy
    $(B_1 M_0 B_2)_{21}=\beta_1 c \alpha_2$ and $\det(B_1 M_0 B_2)=\alpha_1\beta_1\alpha_2\beta_2\det(M_0)$
    independently of $x_1,x_2$. Solve a 2D modular subset-sum over the precomputed Borel words
    (CRT / Wagner $k$-tree / LLL; milliseconds) to match those two diagonal equations (accounting
@@ -296,7 +296,7 @@ decomposition:
    top-right entries $r_1\neq r_2$). Appending $\prod_{i=0}^{63} u_{s_i}$ multiplies the diagonal
    by fixed $(\alpha^{64},\beta^{64})$ and adds
    $(r_1+r_2)\beta^{63}\sum_{i:s_i=2}(\alpha/\beta)^i$ to the top-right entry. When $\alpha/\beta$
-   generates $\mathbb{F}_{2^{64}}$, $\{(\alpha/\beta)^i\}_{i=0}^{63}$ is an $\mathbb{F}_2$-basis,
+   generates $\mathbb{F}_{2^{64}}$, $\lbrace (\alpha/\beta)^i \rbrace_{i=0}^{63}$ is an $\mathbb{F}_2$-basis,
    so two $64\times 64$ linear solves over $\mathbb{F}_2$ (microseconds) hit the exact required
    $x_1, x_2$ matching $(1,1)$ and $(2,2)$ of $T$; $(1,2)$ then matches automatically from
    $\det$ and $t_{21}\neq 0$.
@@ -311,8 +311,8 @@ subexponential time ([ePrint 2011/598](https://eprint.iacr.org/2011/598)). Treat
 resistance as **broken / no claim**.
 
 **Multicollisions and wrapping:** in a monoid homomorphism, *any* single collision $(x,y)$
-(equal-length or not) immediately yields $2^t$-way multicollisions over $\{x,y\}^t$ for arbitrary
-$t$ at zero extra search cost, and wraps arbitrarily as $H(P\|x\|S)=H(P\|y\|S)$. A relation
+(equal-length or not) immediately yields $2^t$-way multicollisions over $\lbrace x,y \rbrace^t$ for arbitrary
+$t$ at zero extra search cost, and wraps arbitrarily as $H(P \Vert x \Vert S) = H(P \Vert y \Vert S)$. A relation
 $H(z)=I$ inserts into any message as a universal second preimage.
 
 ---

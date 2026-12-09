@@ -72,7 +72,7 @@ An early candidate table in that session used a placeholder acceptance check rat
 
 **Constant-time.** Table lookup indexed by a secret byte is not constant-time; SPEC requires oblivious selection for secret inputs.
 
-**Malleability.** $H(x\|y)=H(x)\cdot H(y)$ by design, so the construction is not a MAC. Opaque partial-product “proofs” of membership or absence are forgeable because matrices are invertible; binding needs per-node proofs (e.g. proof-carrying data).
+**Malleability.** $H(x \Vert y) = H(x)\cdot H(y)$ by design, so the construction is not a MAC. Opaque partial-product “proofs” of membership or absence are forgeable because matrices are invertible; binding needs per-node proofs (e.g. proof-carrying data).
 
 **Where it fits.** Shape-independent summaries pay off between parties who trust each other: range-based set reconciliation, ropes and editors (including Zed's SumTree), index-independent checksums, parallel and incremental hashing. For plain sets, a commutative set hash is enough.
 

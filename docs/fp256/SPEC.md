@@ -19,7 +19,7 @@ Bruhat preimage precomputation to $\ge 2^{128}$.
 | Field | $\mathbb{F}_p$ with $p = 2^{256} - 607613$ (`0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6ba83`) |
 | Reduction constant | $c = 607613 = \mathtt{0x9457d}$ (20 bits; smallest $c>0$ with $p$, $(p-1)/2$, $(p+1)/12$ all prime) |
 | Representation | 32-byte little-endian unsigned integer in $[0, p-1]$ |
-| Target monoid | $\mathrm{PSL}(2,\mathbb{F}_p) = \mathrm{SL}(2,\mathbb{F}_p)/\{\pm I\}$ under matrix multiplication |
+| Target monoid | $\mathrm{PSL}(2,\mathbb{F}_p) = \mathrm{SL}(2,\mathbb{F}_p)/\lbrace\pm I\rbrace$ under matrix multiplication |
 | Output size | **128 bytes** in this draft (4 canonical field elements; 96-byte compressed encoding deferred) |
 | Byte-table domain string | `"Associative sequence hash fp256 draft-1"` (UTF-8, exact) |
 | Element-mode domain string | `"Associative sequence hash fp256 element draft-1"` (UTF-8, exact) |
@@ -31,7 +31,7 @@ Number-theoretic properties (31-base Miller–Rabin + Baillie–PSW strong Lucas
 - $q_2 = (p + 1)/12$ is prime (253 bits, $\log_2 q_2 \approx 252.4$).
 - Because $p \equiv 3 \pmod 4$, square roots of quadratic residues are $a^{(p+1)/4} \bmod p$.
 - Every non-identity element of the simple group $\mathrm{PSL}(2,\mathbb{F}_p)$ has order in
-  $\{2, 3, 6\} \cup \{q_2, 2q_2, 3q_2, 6q_2\} \cup \{q_1, p\}$.
+  $\lbrace 2, 3, 6 \rbrace \cup \lbrace q_2, 2q_2, 3q_2, 6q_2 \rbrace \cup \lbrace q_1, p \rbrace$.
 
 ---
 
@@ -46,13 +46,13 @@ the two modes in the same protocol domain.
 Fix the public table $M_0,\ldots,M_{255} \in \mathrm{PSL}(2,\mathbb{F}_p)$ (§3.1). For a byte
 string $b_0\cdots b_{n-1}$:
 
-$$
-H(b_0\cdots b_{n-1}) \;=\; \pi\!\left(M_{b_0}\cdots M_{b_{n-1}}\right),\qquad H(\varepsilon) = I,
-$$
+```math
+H(b_0\cdots b_{n-1}) = \pi\left(M_{b_0}\cdots M_{b_{n-1}}\right), \qquad H(\varepsilon) = I,
+```
 
 where $\pi : \mathrm{SL}(2,\mathbb{F}_p) \to \mathrm{PSL}(2,\mathbb{F}_p)$ is the canonical sign
 projection (§4). Since $\pi(\pi(A)\cdot\pi(B)) = \pi(\pm AB) = \pi(AB)$, $H$ is an exact monoid
-homomorphism supporting both right- and left-extension: $H(x\|y) = H(x)\cdot H(y)$.
+homomorphism supporting both right- and left-extension: $H(x \Vert y) = H(x)\cdot H(y)$.
 
 ### 2.2 Element-level associative hash (ordered lists / indexed trees)
 
@@ -66,23 +66,23 @@ shear-triple bijection:
 2. Read successive **96-byte** blocks as three 32-byte little-endian integers $(x, y, z)$. Reject
    the block if any of $x, y, z \ge p$ or if $y = 0$ (rejection probability $< 2^{-234}$).
 3. Form the shear product:
-   $$
-   E(e) \;=\; \begin{pmatrix}1 & x \\ 0 & 1\end{pmatrix}
-              \begin{pmatrix}1 & 0 \\ y & 1\end{pmatrix}
-              \begin{pmatrix}1 & z \\ 0 & 1\end{pmatrix}
-        \;=\; \begin{pmatrix}1 + xy & x + z + xyz \\ y & 1 + yz\end{pmatrix} \pmod p.
-   $$
+   ```math
+   E(e) = \begin{pmatrix}1 & x \\ 0 & 1\end{pmatrix}
+          \begin{pmatrix}1 & 0 \\ y & 1\end{pmatrix}
+          \begin{pmatrix}1 & z \\ 0 & 1\end{pmatrix}
+        = \begin{pmatrix}1 + xy & x + z + xyz \\ y & 1 + yz\end{pmatrix} \pmod p.
+   ```
 
 Check: $\det E(e) \equiv 1 \pmod p$ identically, and $(x, y, z) \mapsto E(e)$ is a **bijection**
-onto $\{M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0\}$ (covering $1 - 1/p$ of the group uniformly;
+onto $\lbrace M \in \mathrm{SL}(2,\mathbb{F}_p) : c \neq 0 \rbrace$ (covering $1 - 1/p$ of the group uniformly;
 unique inverse $y = c$, $x = (a - 1)c^{-1}$, $z = (d - 1)c^{-1}$, which automatically satisfies
 $x + z + xyz = (ad - 1)c^{-1} = b$) using only 3 field multiplications and **zero inversions**.
 
 Then for an ordered list $(e_0,\ldots,e_{m-1})$:
 
-$$
-H_{\mathrm{elem}}(e_0,\ldots,e_{m-1}) \;=\; \pi\!\left(E(e_0)\cdots E(e_{m-1})\right).
-$$
+```math
+H_{\mathrm{elem}}(e_0,\ldots,e_{m-1}) = \pi\left(E(e_0)\cdots E(e_{m-1})\right).
+```
 
 This eliminates explicit length-prefix framing errors and runs at multi-GB/s effective throughput on
 KiB-sized records (1 BLAKE3 + 3 field muls + 1 matmul per element, rather than 1 matmul per byte).
@@ -93,7 +93,7 @@ to `update_element` / `hash_element` (~150 ns per item, avoiding per-byte matrix
 
 ## 3. Byte-table generation
 
-For each byte $b \in \{0,\ldots,255\}$:
+For each byte $b \in \lbrace 0,\ldots,255 \rbrace$:
 
 1. Let $\mathrm{XOF}_b$ be BLAKE3 in `derive_key` mode with key material = the single byte $b$ and
    context string `Associative sequence hash fp256 draft-1`.
@@ -134,11 +134,11 @@ For each byte $b \in \{0,\ldots,255\}$:
 
 ## 4. Canonical serialization (PSL(2) sign rule)
 
-For $M = \begin{pmatrix}a & b \\ c & d\end{pmatrix} \in \mathrm{SL}(2,\mathbb{F}_p)$:
+For $M = \begin{pmatrix}a & b \cr c & d\end{pmatrix} \in \mathrm{SL}(2,\mathbb{F}_p)$:
 
 - Find the first nonzero entry in row-major order $(a, b, c, d)$.
 - If that entry is $> (p - 1)/2$, negate all four entries modulo $p$: $(a,b,c,d) \mapsto (-a,-b,-c,-d) \bmod p$.
-- Serialize as **128 bytes**: $a\|b\|c\|d$, each a 32-byte little-endian unsigned integer.
+- Serialize as **128 bytes**: $a \Vert b \Vert c \Vert d$, each a 32-byte little-endian unsigned integer.
 
 Strict parsers MUST reject any digest where:
 1. Any 32-byte entry is $\ge p$, OR
@@ -170,7 +170,7 @@ independently verified in Python big-int and Rust:
 |---|---|
 | Generic short collisions (Mullan–Tsaban) | $\sim \sqrt{p} = 2^{128}$ |
 | Bruhat + Borel + DLP preimages / $H(z)=I$ / chosen-prefix | $\ge 2^{128}$ (Borel step alone costs $\sim \sqrt{m\cdot p} > 2^{128}$) |
-| Explicit smooth-order / central collisions | Impractical ($\mathrm{ord} \in \{q_1, q_2, \ldots, p\}$, all $\ge 2^{252.4}$, plus trivial orders $\{2,3,6\}$ which occur with prob $\approx p^{-2}$) |
+| Explicit smooth-order / central collisions | Impractical ($\mathrm{ord} \in \lbrace q_1, q_2, \ldots, p \rbrace$, all $\ge 2^{252.4}$, plus trivial orders $\lbrace 2,3,6 \rbrace$ which occur with prob $\approx p^{-2}$) |
 | Characteristic-2 factoring (FPPR / Petit) | **Does not apply** (prime field $\mathbb{F}_p$) |
 | Birthday baseline on $\mathrm{PSL}(2,\mathbb{F}_p)$ | $\sim p^{3/2} = 2^{384}$ |
 
