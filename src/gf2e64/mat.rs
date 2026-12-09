@@ -45,6 +45,21 @@ impl Mat64 {
         self.a.mul(self.d).add(self.b.mul(self.c))
     }
 
+    /// Matrix inverse in GL(2, GF(2^64)). Returns `None` if singular (`det == 0`).
+    pub fn inv(self) -> Option<Self> {
+        let det = self.det();
+        if det.0 == 0 {
+            return None;
+        }
+        let idet = det.inv();
+        Some(Self {
+            a: idet.mul(self.d),
+            b: idet.mul(self.b),
+            c: idet.mul(self.c),
+            d: idet.mul(self.a),
+        })
+    }
+
     pub fn is_identity(self) -> bool {
         self == Self::IDENTITY
     }
@@ -81,6 +96,15 @@ impl Mat64 {
             c: F64::from_le_bytes(b[16..24].try_into().unwrap()),
             d: F64::from_le_bytes(b[24..32].try_into().unwrap()),
         }
+    }
+
+    /// Parse a 32-byte digest and verify it lies in GL(2, GF(2^64)) (`det != 0`).
+    pub fn try_from_bytes(b: &[u8; 32]) -> Result<Self, &'static str> {
+        let m = Self::from_bytes(b);
+        if m.det().0 == 0 {
+            return Err("singular matrix (det == 0)");
+        }
+        Ok(m)
     }
 
     pub fn from_block32(block: &[u8]) -> Self {

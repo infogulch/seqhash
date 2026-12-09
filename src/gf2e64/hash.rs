@@ -38,10 +38,42 @@ impl Hasher {
         Self { acc: [1, 0, 0, 1] }
     }
 
-    /// Absorb `data` into the running product.
+    /// Initialize a hasher from an existing matrix state.
+    pub fn from_matrix(m: Mat64) -> Self {
+        Self { acc: m.limbs() }
+    }
+
+    /// Extend on the right: `H(old || data) = H(old) · H(data)`.
     #[inline]
     pub fn update(&mut self, data: &[u8]) {
         pclmul::gf64_absorb(&mut self.acc, limb_table(), data);
+    }
+
+    /// Extend on the left: `H(data || old) = H(data) · H(old)`.
+    #[inline]
+    pub fn prepend(&mut self, data: &[u8]) {
+        if data.is_empty() {
+            return;
+        }
+        let prefix = pclmul::gf64_hash_bytes(limb_table(), data);
+        self.acc = pclmul::gf64_mat_mul(&prefix, &self.acc);
+    }
+
+    /// Multiply another hasher's state on the right: `self = self · other`.
+    #[inline]
+    pub fn combine_right(&mut self, other: &Self) {
+        self.acc = pclmul::gf64_mat_mul(&self.acc, &other.acc);
+    }
+
+    /// Multiply another hasher's state on the left: `self = other · self`.
+    #[inline]
+    pub fn combine_left(&mut self, other: &Self) {
+        self.acc = pclmul::gf64_mat_mul(&other.acc, &self.acc);
+    }
+
+    /// Inspect current state as a matrix without consuming the hasher.
+    pub fn as_matrix(&self) -> Mat64 {
+        Mat64::from_limbs(self.acc)
     }
 
     /// Finish and return the 32-byte digest.
@@ -62,11 +94,21 @@ pub fn hash(data: &[u8]) -> Digest {
 }
 
 /// Multiply two digests (matrix product). This is the associative combine.
+///
+/// For untrusted wire digests, prefer [`try_combine`] to reject singular (`det == 0`) matrices.
 #[inline]
 pub fn combine(left: &Digest, right: &Digest) -> Digest {
     Mat64::from_bytes(left)
         .mul(Mat64::from_bytes(right))
         .to_bytes()
+}
+
+/// Validated associative combine: rejects singular (`det == 0`) inputs without panicking.
+#[inline]
+pub fn try_combine(left: &Digest, right: &Digest) -> Result<Digest, &'static str> {
+    let l = Mat64::try_from_bytes(left)?;
+    let r = Mat64::try_from_bytes(right)?;
+    Ok(l.mul(r).to_bytes())
 }
 
 /// Empty-input digest (= identity).

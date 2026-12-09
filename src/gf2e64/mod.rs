@@ -8,7 +8,7 @@ pub mod hash;
 pub mod mat;
 pub mod table;
 
-pub use hash::{combine, empty_digest, hash, Digest, Hasher};
+pub use hash::{combine, empty_digest, hash, try_combine, Digest, Hasher};
 pub use mat::Mat64;
 pub use table::{
     derive_entry, embedded_matrices, generate_table, table_sha256, CONTEXT, EMBEDDED_INDICES,

@@ -48,6 +48,20 @@ impl Mat127 {
         self.a.mul(self.d).add(self.b.mul(self.c))
     }
 
+    /// Matrix inverse in SL(2, GF(2^127)): `[[d, b], [c, a]]` (char 2, det = 1).
+    ///
+    /// Caller must ensure `self.det() == 1` (true for all hash outputs and validated `Mat127`).
+    #[inline(always)]
+    pub fn inv_sl2(self) -> Self {
+        debug_assert_eq!(self.det(), F127::ONE);
+        Self {
+            a: self.d,
+            b: self.b,
+            c: self.c,
+            d: self.a,
+        }
+    }
+
     pub fn is_identity(self) -> bool {
         self == Self::IDENTITY
     }
@@ -108,6 +122,13 @@ impl Mat127 {
             return Err("det != 1");
         }
         Ok(m)
+    }
+
+    /// Parse a 64-byte digest without checking `det == 1` (for trusted internal tree nodes).
+    /// Still masks bit 127. For untrusted inputs use [`Self::from_bytes`].
+    #[inline(always)]
+    pub fn from_bytes_unchecked(b: &[u8; 64]) -> Self {
+        Self::from_xof_block(b)
     }
 
     /// Parse a raw XOF block with bit-127 cleared (table generation).
