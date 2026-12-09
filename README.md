@@ -106,6 +106,7 @@ assert_ne!(hash_list(&[b"ab", b"c"]), hash_list(&[b"a", b"bc"]));
 
 | Doc | |
 |---|---|
+| [docs/WRITEUP.md](docs/WRITEUP.md) | Self-contained technical report, attacks, and benchmarks vs. BLAKE3 Merkle rope |
 | [docs/DESIGN.md](docs/DESIGN.md) | Applications, trees, sync, proofs, and why non-invertible monoids hit a wall |
 | [docs/VERSIONING.md](docs/VERSIONING.md) | Construction-qualified version scheme |
 | [docs/gf2e64/SPEC.md](docs/gf2e64/SPEC.md) | `gf2e64` specification |
