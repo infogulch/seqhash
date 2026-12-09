@@ -2,7 +2,7 @@
 
 Companion to [SPEC.md](SPEC.md) and [DESIGN.md](../DESIGN.md). Analysis of `gf2e64` (context string
 `Associative sequence hash 2x2 v1`). It is not a security proof. Historical C/Python attack code and
-raw measurement logs are preserved in git history at tag `gf2e64-v1.1`.
+raw measurement logs are preserved in git history at commit `966ef10`.
 
 ---
 
@@ -32,8 +32,8 @@ Under an **adversarial** model (malicious inputs, forged proofs, MAC forgery), t
 **not collision-resistant** in any model that matters for short or succinct messages, and as
 malleable by design. Do not use it as a MAC or as the sole binder in a proof of inclusion / absence.
 
-**Honest overall bound (gf2e64-v1.1).** Against a malicious party who may choose inputs, the cheapest
-published/measured collision paths against the gf2e64-v1 table are:
+**Honest overall bound (`gf2e64`).** Against a malicious party who may choose inputs, the cheapest
+published/measured collision paths against the `gf2e64` table are:
 
 | Model | Best known cost | Notes |
 |---|---|---|
@@ -360,5 +360,5 @@ Reports of new attacks, tighter bounds, or unbroken parameter choices are welcom
 - Petit et al., Tillich–Zémor parameter papers (ICECS '08, CT-RSA '09) and follow-on preimage work.
 - Mullan & Tsaban, “SL₂ homomorphic hash functions: worst case to average case reduction and short collision search,” Designs, Codes and Cryptography (2016); [ePrint 2013/415](https://eprint.iacr.org/2013/415).
 - Faugère, Perret, Petit, Renault, “New Subexponential Algorithms for Factoring in SL(2,𝔽₂ⁿ),” [ePrint 2011/598](https://eprint.iacr.org/2011/598).
-- Repository archive (git tag `gf2e64-v1.1`): `attacks/DLOG_ANALYSIS.md`, `research/historical/`.
+- Repository archive (git commit `966ef10`): `attacks/DLOG_ANALYSIS.md`, `research/historical/`.
 - Steinwandt, Grassl, Geiselmann, Beth, “Weaknesses in the SL₂(𝔽₂ⁿ) hashing scheme,” CRYPTO 2000 (composite extension degree).
