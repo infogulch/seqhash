@@ -218,26 +218,22 @@ Seqhash’s niche versus these is not “better absence proofs.” It is **canon
 
 ---
 
-## 6. Performance (measured on this prototype)
+## 6. Performance (measured in Rust)
 
-Single-thread numbers from `results_bench.txt` on the development box (x86_64, PCLMUL present). Python drives the trees through ctypes; treat tree timings as prototype costs, not native limits.
+Single-threaded native Rust numbers (`RUSTFLAGS='-C target-cpu=native'`, AMD Ryzen 7 7840U, PCLMULQDQ present), from `seqhash-bench`, `examples/bench_merkle_rope.rs`, and `pcd/examples/demo.rs`:
 
 | Operation | Measured |
 |---|---|
-| GF($2^{64}$) mul in C (dependent chain) | 4.81 ns (≈208 M/s) |
-| Same via one ctypes call | 414 ns |
-| Pure-Python shift-xor mul | 6.6 µs |
-| 2×2 matmul via ctypes (per tree-node update) | 432 ns (mostly FFI) |
-| Hashing, C backend, 64 MiB | **~95–100 MB/s** (Rust gf2e64, `target-cpu=native`, serial) |
-| Hashing, pure Python, 20 kB | 0.018 MB/s |
-| BLAKE3 / SHA-256 on same box | 5946 / 1844 MB/s |
-| Rope $N=10^5$: insert / delete / split+concat | ≈58 / 59 / 62 µs |
-| Rope $N=10^5$: `range_hash` | 23 µs |
-| Rope $N=10^5$: from-scratch root recompute | 49 ms |
+| `gf2e64` streaming bytes (64 MiB, 4-lane XMM) | **141.4 MB/s** (6.75 ns/byte) |
+| `gf2e127` streaming bytes (64 MiB, 2-lane XMM) | **48.2 MB/s** (19.78 ns/byte) |
+| `fp256` streaming bytes (4 MiB, safe Rust) | **6.7 MB/s** (141.4 ns/byte) |
+| `fp256` element mode (1 KiB records, safe Rust) | **665.6 MB/s** (1.43 ns/byte) |
+| AVL rope ($N=10^6$, 32 B items): `gf2e64` build / insert | **466 ms / 4.15 µs/op** |
+| AVL rope ($N=10^6$, 32 B items): `fp256` elem build / insert | **970 ms / 7.17 µs/op** |
+| Baseline BLAKE3 Merkle rope ($N=10^6$): build / insert / verify | **438 ms / 7.07 µs / 5.1–8.4 µs** (850 B proof) |
+| `seqhash-pcd` (Plonky2 16,384-gate 2-to-1 cyclic): leaf / merge / verify | **2.09 s / 1.97 s / 8.3 ms** (143.6 KiB proof) |
 
-**Expectation (not measured):** a native tree that keeps products in registers/L1 and avoids per-node FFI would likely be on the order of **~100×** faster for edits than this Python prototype, based on the gap between in-C field muls (4.8 ns) and ctypes matmuls (432 ns). Hashing can be parallelized by splitting the input; the ~95 MB/s figure is a single serial chain.
-
-Reconciliation of 100k keys with a handful of differences completed in tens of milliseconds of fingerprint work after trees were built (build itself was a few seconds in Python).
+Notice that for trusting-peer AVL inserts at $N=10^6$, `fp256` element mode (**7.17 µs**) matches a plain BLAKE3 Merkle rope (**7.07 µs**) while delivering canonical, rotation-invariant roots. See [WRITEUP.md](WRITEUP.md) §6 for full discussion of trade-offs.
 
 ---
 
