@@ -130,17 +130,30 @@ Under full division/factorization unforgeability, yes—**but no practical fixed
 - **Non-group finite monoids:** By Green’s relations and the **Rees–Suschkewitsch theorem**, any fixed-size monoid of size $\le 2^k$ splits into its group of units (invertible, back to the case above) and strictly non-invertible elements whose products descend irreversibly in rank—just like poncho’s 2021 zero-matrix break over $\mathbb{Z}/256\mathbb{Z}$ ([HISTORY.md](HISTORY.md))—until they collapse into the minimal ideal, which is itself built around a group.
 - **Commutative contrast (RSA accumulators):** RSA accumulators achieve hard division ($e$-th roots $A^{1/e} \bmod N$ under Strong RSA, even though $A^{-1} \bmod N$ is easy), enabling $O(1)$ light-client proofs—but only for **unordered sets** because exponentiation commutes. No compact, associative, *non-commutative* analog of Strong RSA is known.
 
-### 4.2 Per-node sortedness proofs (proof-carrying data)
+### 4.2 Per-node proofs (proof-carrying data)
 
-Attach to every node a recursive proof of:
+Attach to every node a recursive proof binding its digest to an actual sequence of leaves. What the
+proof needs to carry depends on whether the sequence is **sorted by key** or **positionally ordered**:
 
-> “I know child proofs that verify; $\mathrm{left.max} < \mathrm{right.min}$; my product equals $\mathrm{left}\cdot\mathrm{right}$; my $(\min,\max)$ match the children.”
+- **Sorted sets / KV maps (`min < max`, `count`):** Once the PCD proves strict sortedness
+  (`left.max < right.min`), the set of elements uniquely determines the order. A **commutative**
+  set hash (ECMH or LtHash) then strictly dominates seqhash inside the PCD: same canonical
+  shape-independent root, same $O(1)$ split/merge/insert/delete/rank/range-count proofs, smaller
+  digests (32 B for ECMH), fewer constraints (~3–6 EC-add constraints), and provable security under
+  DLP or SIS.
+- **Unsorted positional sequences (ropes, arrays, logs — `(digest, count)` only):** Where order is
+  positional rather than key-sorted, commutativity breaks immediately. Here non-commutative
+  seqhash is genuinely needed: each internal node proves only `digest = left.digest · right.digest`
+  and `count = left.count + right.count` (no comparison gadgets). Over a SNARK’s native ~255-bit
+  prime field $\mathbb{F}_r$, $\mathrm{SL}(2,\mathbb{F}_r)$ multiplication takes just **8 R1CS
+  constraints** per combine—and `count` neutralizes smooth-order / succinct-repeat attacks even when
+  $r - 1$ is 2-adic smooth for FFTs. A light client holding a plain linear content hash `(H(doc), len)`
+  can then verify $O(1)$-size positional reads, slices, inserts, and deletes served from *any*
+  server tree shape.
 
-Then an absence proof is the $O(\log N)$ node products on each side of the gap, each with $(\min,\max)$ and a proof, plus the neighbouring leaves. Soundness reduces to **proof-system soundness + collision resistance of seqhash**. Without collision resistance, a colliding sequence can still satisfy the algebra.
-
-Arithmetic in $\mathbb{F}_{2^{64}}$ is awkward inside prime-field SNARKs. **Binary-field** proof systems (e.g. Binius) match the algebra more naturally. Cost: every mutation rebuilds $O(\log N)$ recursive proofs—far heavier than bare hashing.
-
-A single root-level “this product is some sorted list” proof is **not** enough: it does not stop the forged $P'$ above. Proofs must sit on the nodes the verifier actually multiplies.
+A single root-level proof is **not** enough: it does not stop the forged $P'$ in §4.1. Proofs must
+sit on the nodes the verifier actually multiplies. Cost: every mutation rebuilds $O(\log N)$
+recursive proofs—far heavier than bare hashing.
 
 ### 4.3 Comparison with production authenticated structures
 
