@@ -26,4 +26,5 @@ jobs:
       - name: hygiene
         run: |
           cargo run --release --bin seqhash-hygiene -- gf2e64 -L 4
+          cargo run --release --bin seqhash-hygiene -- fp256 -L 4
           cargo run --release --bin seqhash-hygiene -- gf2e64 --plant-test
