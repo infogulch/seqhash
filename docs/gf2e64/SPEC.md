@@ -191,7 +191,7 @@ Seqhash table v1 **must not** be treated as providing:
 ### Mandatory application rules
 
 1. **Do not use seqhash as a MAC**, password hash, or commitment in an adversarial setting without additional binding (e.g. a conventional keyed hash over the seqhash digest plus the message).
-2. **Never accept a succinct / exponentiated repeat** such as “byte string $w$ repeated $k$ times” as a first-class input to a verifier that only checks the matrix product. The verification API must expand to an explicit byte sequence, or refuse compressed repeat representations. (Order attacks produce collisions of the form $H(w^k)=I=H(\varepsilon)$ for large $k$; see [SECURITY.md](SECURITY.md).)
+2. **Never accept a succinct / exponentiated repeat** such as “byte string $w$ repeated $k$ times” as a first-class input to a verifier that only checks the matrix product. Every element in a finite group has finite order $r = \mathrm{ord}(H(w))$ with $H(w^r)=I=H(\varepsilon)$; security relies on $r$ exceeding feasible message length, so verifiers must reject compressed/DAG repeat representations (see [SECURITY.md](SECURITY.md)).
 3. **Do not treat a matching root of opaque partial products as a proof** of membership, absence, or sortedness.
 
 ---

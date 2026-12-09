@@ -94,8 +94,9 @@ assert_ne!(hash_list(&[b"ab", b"c"]), hash_list(&[b"a", b"bc"]));
 ## Security Warning
 
 - **No formal security proof and no MAC claims.**
-- **Succinct repeats are $O(1)$ in any finite group:** verifiers must never accept compressed repeat
-  representations `(w, k)` without expanding them.
+- **Finite-order repeat collisions:** in any finite group, $H(w^r) = H(\varepsilon)$ for
+  $r = \mathrm{ord}(H(w))$. Security relies on $r$ exceeding feasible message length, so verifiers
+  must reject compressed/DAG repeats `(w, k)` (which reach $w^r$ in $O(\log r)$ work).
 - **Opaque partial products do not bind:** $O(1)$ algebraic matrix inversion forges bare
   membership, absence, and sorted-insertion proofs in *every* matrix group, including `fp256`.
 - **`gf2e64` is not adversarially collision- or preimage-resistant:** short explicit collisions

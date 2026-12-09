@@ -37,7 +37,7 @@ A rope stores a string as a balanced tree of chunks. Putting a seqhash product i
 
 **Zed** (the editor by [Zed Industries](https://zed.dev)) uses a structure called **SumTree**: a copy-on-write B+ tree whose leaves hold items and whose every node stores a **Summary**—anything that forms a monoid under `add_summary` (`zed-sum-tree` / in-tree `sum_tree` crate). Zed’s rope is a SumTree of text chunks; summaries currently track things like length and newline counts so the editor can seek in $O(\log N)$. Seqhash fits as **one more summary component**: each chunk contributes $H(\mathrm{frame}(\mathrm{chunk}))$ (or $H(\mathrm{chunk})$ if chunking is itself the framing), and internal nodes multiply child digests. This document does not claim Zed has adopted seqhash; it only notes the API match.
 
-**Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$, a succinct repeat is exactly the object order attacks exploit ([SECURITY §5.3](gf2e64/SECURITY.md#53-smooth-order--succinct-collisions-the-real-dent)). If a rope representation includes repeat nodes, either expand before hashing or refuse to accept unexpanded repeats when verifying a digest against SPEC.
+**Hazard — repeat / RLE nodes.** Some ropes store “byte $b$ repeated $k$ times” without expanding. Because $H(b^k) = M_b^k$ hits $I$ at $k = \mathrm{ord}(M_b)$, a succinct repeat bypasses the physical length barrier that keeps finite-order collisions unreachable ([SECURITY §5.3](gf2e64/SECURITY.md#53-smooth-order--succinct-collisions-the-real-dent)). Verifiers must enforce explicit length bounds well below reachable element orders and reject unexpanded repeat / DAG nodes.
 
 ### 2.2 Replica sync (range-based set reconciliation)
 
