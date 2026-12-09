@@ -1,8 +1,9 @@
 //! Elastic sharded verifiable rope and O(1) light client over `(SL(2, F_{p^4}), count)` PCD.
 
 use crate::backend::PcdBackend;
-use crate::sl2::{leaf_matrix, LeafElem, MatSL2, Statement};
-use anyhow::{bail, ensure, Result};
+use crate::sl2::{leaf_matrix, LeafElem, MatSL2, Statement, MAX_COUNT};
+use anyhow::{anyhow, bail, ensure, Result};
+use std::sync::Arc;
 
 /// A proven range `(stmt, proof)` — represents `stmt.count >= 1` contiguous elements.
 #[derive(Clone, Debug)]
@@ -21,7 +22,7 @@ pub type SliceProof<P> = (
     ProvenRange<P>,
     Option<ProvenRange<P>>,
 );
-type NodeSplit<P> = (Option<Box<Node<P>>>, Option<Box<Node<P>>>);
+type NodeSplit<P> = (Option<Arc<Node<P>>>, Option<Arc<Node<P>>>);
 
 impl<P> ProvenRange<P> {
     fn fold_list<B: PcdBackend<Proof = P>>(
@@ -52,6 +53,7 @@ impl<P> ProvenRange<P> {
 
 /// Binary leaf-rope node storing a verified `(Statement, Proof)` at every node.
 /// Balanced by height (AVL-style) so all edits/splits/joins touch O(log N) nodes.
+/// Children are `Arc`-shared so all mutating operations are persistent and failure-atomic.
 #[derive(Clone, Debug)]
 enum Node<P> {
     Leaf {
@@ -60,8 +62,8 @@ enum Node<P> {
         proof: P,
     },
     Branch {
-        left: Box<Node<P>>,
-        right: Box<Node<P>>,
+        left: Arc<Node<P>>,
+        right: Arc<Node<P>>,
         height: u32,
         stmt: Statement,
         proof: P,
@@ -101,13 +103,13 @@ impl<P: Clone> Node<P> {
 
     fn make_branch<B: PcdBackend<Proof = P>>(
         backend: &B,
-        left: Box<Self>,
-        right: Box<Self>,
-    ) -> Result<Box<Self>> {
+        left: Arc<Self>,
+        right: Arc<Self>,
+    ) -> Result<Arc<Self>> {
         let (stmt, proof) =
             backend.prove_merge(&left.stmt(), left.proof(), &right.stmt(), right.proof())?;
         let height = 1 + left.height().max(right.height());
-        Ok(Box::new(Self::Branch {
+        Ok(Arc::new(Self::Branch {
             left,
             right,
             height,
@@ -119,9 +121,9 @@ impl<P: Clone> Node<P> {
     /// Rebalance a branch whose children differ in height by at most 2.
     fn balance<B: PcdBackend<Proof = P>>(
         backend: &B,
-        left: Box<Self>,
-        right: Box<Self>,
-    ) -> Result<Box<Self>> {
+        left: Arc<Self>,
+        right: Arc<Self>,
+    ) -> Result<Arc<Self>> {
         let lh = left.height();
         let rh = right.height();
         if lh > rh + 1 {
@@ -129,24 +131,24 @@ impl<P: Clone> Node<P> {
                 left: ll,
                 right: lr,
                 ..
-            } = *left
+            } = left.as_ref()
             else {
                 unreachable!();
             };
             if ll.height() >= lr.height() {
-                let new_r = Self::make_branch(backend, lr, right)?;
-                Self::make_branch(backend, ll, new_r)
+                let new_r = Self::make_branch(backend, Arc::clone(lr), right)?;
+                Self::make_branch(backend, Arc::clone(ll), new_r)
             } else {
                 let Self::Branch {
                     left: lrl,
                     right: lrr,
                     ..
-                } = *lr
+                } = lr.as_ref()
                 else {
                     unreachable!();
                 };
-                let new_l = Self::make_branch(backend, ll, lrl)?;
-                let new_r = Self::make_branch(backend, lrr, right)?;
+                let new_l = Self::make_branch(backend, Arc::clone(ll), Arc::clone(lrl))?;
+                let new_r = Self::make_branch(backend, Arc::clone(lrr), right)?;
                 Self::make_branch(backend, new_l, new_r)
             }
         } else if rh > lh + 1 {
@@ -154,24 +156,24 @@ impl<P: Clone> Node<P> {
                 left: rl,
                 right: rr,
                 ..
-            } = *right
+            } = right.as_ref()
             else {
                 unreachable!();
             };
             if rr.height() >= rl.height() {
-                let new_l = Self::make_branch(backend, left, rl)?;
-                Self::make_branch(backend, new_l, rr)
+                let new_l = Self::make_branch(backend, left, Arc::clone(rl))?;
+                Self::make_branch(backend, new_l, Arc::clone(rr))
             } else {
                 let Self::Branch {
                     left: rll,
                     right: rlr,
                     ..
-                } = *rl
+                } = rl.as_ref()
                 else {
                     unreachable!();
                 };
-                let new_l = Self::make_branch(backend, left, rll)?;
-                let new_r = Self::make_branch(backend, rlr, rr)?;
+                let new_l = Self::make_branch(backend, left, Arc::clone(rll))?;
+                let new_r = Self::make_branch(backend, Arc::clone(rlr), Arc::clone(rr))?;
                 Self::make_branch(backend, new_l, new_r)
             }
         } else {
@@ -182,9 +184,9 @@ impl<P: Clone> Node<P> {
     /// Join two arbitrarily-heighted balanced trees in O(|lh - rh|).
     fn join<B: PcdBackend<Proof = P>>(
         backend: &B,
-        left: Box<Self>,
-        right: Box<Self>,
-    ) -> Result<Box<Self>> {
+        left: Arc<Self>,
+        right: Arc<Self>,
+    ) -> Result<Arc<Self>> {
         let lh = left.height();
         let rh = right.height();
         if lh > rh + 1 {
@@ -192,58 +194,120 @@ impl<P: Clone> Node<P> {
                 left: ll,
                 right: lr,
                 ..
-            } = *left
+            } = left.as_ref()
             else {
                 unreachable!();
             };
-            let joined = Self::join(backend, lr, right)?;
-            Self::balance(backend, ll, joined)
+            let joined = Self::join(backend, Arc::clone(lr), right)?;
+            Self::balance(backend, Arc::clone(ll), joined)
         } else if rh > lh + 1 {
             let Self::Branch {
                 left: rl,
                 right: rr,
                 ..
-            } = *right
+            } = right.as_ref()
             else {
                 unreachable!();
             };
-            let joined = Self::join(backend, left, rl)?;
-            Self::balance(backend, joined, rr)
+            let joined = Self::join(backend, left, Arc::clone(rl))?;
+            Self::balance(backend, joined, Arc::clone(rr))
         } else {
             Self::make_branch(backend, left, right)
+        }
+    }
+
+    /// Direct persistent AVL insertion at `idx` (`0 <= idx <= node.count()`).
+    /// Walks one root-to-leaf path (`<= height + 2` merges) without mutating `node`.
+    fn insert_at<B: PcdBackend<Proof = P>>(
+        backend: &B,
+        node: &Arc<Self>,
+        idx: u64,
+        leaf: Arc<Self>,
+    ) -> Result<Arc<Self>> {
+        match node.as_ref() {
+            Self::Leaf { .. } => {
+                if idx == 0 {
+                    Self::make_branch(backend, leaf, Arc::clone(node))
+                } else {
+                    Self::make_branch(backend, Arc::clone(node), leaf)
+                }
+            }
+            Self::Branch { left, right, .. } => {
+                let lc = left.count();
+                if idx < lc {
+                    let new_left = Self::insert_at(backend, left, idx, leaf)?;
+                    Self::balance(backend, new_left, Arc::clone(right))
+                } else {
+                    let new_right = Self::insert_at(backend, right, idx - lc, leaf)?;
+                    Self::balance(backend, Arc::clone(left), new_right)
+                }
+            }
+        }
+    }
+
+    /// Direct persistent AVL deletion at `idx` (`0 <= idx < node.count()`).
+    /// Walks one root-to-leaf path (`O(log N)` merges) without mutating `node`.
+    fn delete_at<B: PcdBackend<Proof = P>>(
+        backend: &B,
+        node: &Arc<Self>,
+        idx: u64,
+    ) -> Result<(LeafElem, Option<Arc<Self>>)> {
+        match node.as_ref() {
+            Self::Leaf { elem, .. } => {
+                debug_assert_eq!(idx, 0);
+                Ok((*elem, None))
+            }
+            Self::Branch { left, right, .. } => {
+                let lc = left.count();
+                if idx < lc {
+                    let (elem, new_left) = Self::delete_at(backend, left, idx)?;
+                    let merged = match new_left {
+                        Some(l) => Self::balance(backend, l, Arc::clone(right))?,
+                        None => Arc::clone(right),
+                    };
+                    Ok((elem, Some(merged)))
+                } else {
+                    let (elem, new_right) = Self::delete_at(backend, right, idx - lc)?;
+                    let merged = match new_right {
+                        Some(r) => Self::balance(backend, Arc::clone(left), r)?,
+                        None => Arc::clone(left),
+                    };
+                    Ok((elem, Some(merged)))
+                }
+            }
         }
     }
 
     /// Split into `(elements[0..idx], elements[idx..N])`, reusing all untouched subtrees + proofs.
     fn split<B: PcdBackend<Proof = P>>(
         backend: &B,
-        node: Box<Self>,
+        node: &Arc<Self>,
         idx: u64,
     ) -> Result<NodeSplit<P>> {
         if idx == 0 {
-            return Ok((None, Some(node)));
+            return Ok((None, Some(Arc::clone(node))));
         }
         if idx >= node.count() {
-            return Ok((Some(node), None));
+            return Ok((Some(Arc::clone(node)), None));
         }
-        match *node {
+        match node.as_ref() {
             Self::Leaf { .. } => unreachable!("0 < idx < 1 impossible"),
             Self::Branch { left, right, .. } => {
                 let lc = left.count();
                 if idx == lc {
-                    Ok((Some(left), Some(right)))
+                    Ok((Some(Arc::clone(left)), Some(Arc::clone(right))))
                 } else if idx < lc {
                     let (ll, lr) = Self::split(backend, left, idx)?;
                     let merged_r = match lr {
-                        Some(r_part) => Self::join(backend, r_part, right)?,
-                        None => right,
+                        Some(r_part) => Self::join(backend, r_part, Arc::clone(right))?,
+                        None => Arc::clone(right),
                     };
                     Ok((ll, Some(merged_r)))
                 } else {
                     let (rl, rr) = Self::split(backend, right, idx - lc)?;
                     let merged_l = match rl {
-                        Some(l_part) => Self::join(backend, left, l_part)?,
-                        None => left,
+                        Some(l_part) => Self::join(backend, Arc::clone(left), l_part)?,
+                        None => Arc::clone(left),
                     };
                     Ok((Some(merged_l), rr))
                 }
@@ -299,7 +363,7 @@ impl<P: Clone> Node<P> {
 /// Single-shard verifiable rope holding a balanced tree of `(Statement, Proof)` nodes.
 #[derive(Clone, Debug)]
 pub struct Rope<P> {
-    root: Option<Box<Node<P>>>,
+    root: Option<Arc<Node<P>>>,
 }
 
 impl<P: Clone> Default for Rope<P> {
@@ -343,40 +407,42 @@ impl<P: Clone> Rope<P> {
         idx: u64,
         elem: LeafElem,
     ) -> Result<()> {
-        ensure!(idx <= self.len(), "insert index out of bounds");
+        let len = self.len();
+        ensure!(idx <= len, "insert index out of bounds");
+        ensure!(
+            len.checked_add(1).is_some_and(|n| n < MAX_COUNT),
+            "rope length would reach or exceed maximum count 2^48"
+        );
         let (stmt, proof) = backend.prove_leaf(elem)?;
-        let leaf = Box::new(Node::Leaf { elem, stmt, proof });
-        let Some(root) = self.root.take() else {
-            self.root = Some(leaf);
-            return Ok(());
+        let leaf = Arc::new(Node::Leaf { elem, stmt, proof });
+        let new_root = match &self.root {
+            None => leaf,
+            Some(root) => Node::insert_at(backend, root, idx, leaf)?,
         };
-        let (left, right) = Node::split(backend, root, idx)?;
-        let merged = match (left, right) {
-            (None, Some(r)) => Node::join(backend, leaf, r)?,
-            (Some(l), None) => Node::join(backend, l, leaf)?,
-            (Some(l), Some(r)) => {
-                let lr = Node::join(backend, l, leaf)?;
-                Node::join(backend, lr, r)?
-            }
-            (None, None) => leaf,
-        };
-        self.root = Some(merged);
+        self.root = Some(new_root);
         Ok(())
     }
 
     pub fn delete<B: PcdBackend<Proof = P>>(&mut self, backend: &B, idx: u64) -> Result<LeafElem> {
         ensure!(idx < self.len(), "delete index out of bounds");
-        let root = self.root.take().unwrap();
-        let (left, mid_and_right) = Node::split(backend, root, idx)?;
-        let (mid, right) = Node::split(backend, mid_and_right.unwrap(), 1)?;
-        let elem = mid.unwrap().get(0).unwrap();
-        self.root = match (left, right) {
-            (Some(l), Some(r)) => Some(Node::join(backend, l, r)?),
-            (Some(l), None) => Some(l),
-            (None, Some(r)) => Some(r),
-            (None, None) => None,
-        };
+        let root = self.root.as_ref().unwrap();
+        let (elem, new_root) = Node::delete_at(backend, root, idx)?;
+        self.root = new_root;
         Ok(elem)
+    }
+
+    fn split_suffix_parts<B: PcdBackend<Proof = P>>(
+        &self,
+        backend: &B,
+        k: u64,
+    ) -> Result<NodeSplit<P>> {
+        ensure!(k <= self.len(), "split_off_suffix k > len");
+        if k == 0 {
+            return Ok((self.root.clone(), None));
+        }
+        let split_at = self.len() - k;
+        let root = self.root.as_ref().unwrap();
+        Node::split(backend, root, split_at)
     }
 
     /// Split off the rightmost `k` elements as a pre-proven `Rope` (for zero-root-change migration).
@@ -385,15 +451,29 @@ impl<P: Clone> Rope<P> {
         backend: &B,
         k: u64,
     ) -> Result<Self> {
-        ensure!(k <= self.len(), "split_off_suffix k > len");
-        if k == 0 {
-            return Ok(Self::new());
-        }
-        let split_at = self.len() - k;
-        let root = self.root.take().unwrap();
-        let (left, right) = Node::split(backend, root, split_at)?;
+        let (left, right) = self.split_suffix_parts(backend, k)?;
         self.root = left;
         Ok(Self { root: right })
+    }
+
+    fn with_prepended<B: PcdBackend<Proof = P>>(
+        &self,
+        backend: &B,
+        other_root: Option<Arc<Node<P>>>,
+    ) -> Result<Option<Arc<Node<P>>>> {
+        let Some(other_root) = other_root else {
+            return Ok(self.root.clone());
+        };
+        ensure!(
+            self.len()
+                .checked_add(other_root.count())
+                .is_some_and(|n| n < MAX_COUNT),
+            "combined rope length would reach or exceed maximum count 2^48"
+        );
+        match &self.root {
+            None => Ok(Some(other_root)),
+            Some(cur) => Ok(Some(Node::join(backend, other_root, Arc::clone(cur))?)),
+        }
     }
 
     /// Prepend another pre-proven `Rope` without re-proving its interior subtrees.
@@ -402,13 +482,8 @@ impl<P: Clone> Rope<P> {
         backend: &B,
         other: Self,
     ) -> Result<()> {
-        let Some(other_root) = other.root else {
-            return Ok(());
-        };
-        self.root = match self.root.take() {
-            None => Some(other_root),
-            Some(cur) => Some(Node::join(backend, other_root, cur)?),
-        };
+        let new_root = self.with_prepended(backend, other.root)?;
+        self.root = new_root;
         Ok(())
     }
 
@@ -421,10 +496,17 @@ impl<P: Clone> Rope<P> {
         let Some(other_root) = other.root else {
             return Ok(());
         };
-        self.root = match self.root.take() {
-            None => Some(other_root),
-            Some(cur) => Some(Node::join(backend, cur, other_root)?),
+        ensure!(
+            self.len()
+                .checked_add(other_root.count())
+                .is_some_and(|n| n < MAX_COUNT),
+            "combined rope length would reach or exceed maximum count 2^48"
+        );
+        let new_root = match &self.root {
+            None => other_root,
+            Some(cur) => Node::join(backend, Arc::clone(cur), other_root)?,
         };
+        self.root = Some(new_root);
         Ok(())
     }
 
@@ -535,10 +617,14 @@ impl<B: PcdBackend> ShardedRope<B> {
     }
 
     /// Produce O(1) light-client prefix/suffix proofs `(P, S)` for inserting at index `i`,
-    /// then apply the insertion locally to the owning shard.
+    /// then apply the insertion locally to the owning shard (failure-atomic).
     pub fn insert_with_proof(&mut self, idx: u64, elem: LeafElem) -> Result<SplitProof<B::Proof>> {
         let total = self.len();
         ensure!(idx <= total, "insert index out of bounds");
+        ensure!(
+            total.checked_add(1).is_some_and(|n| n < MAX_COUNT),
+            "sharded rope length would reach or exceed maximum count 2^48"
+        );
         let prefix = self.prove_range(0, idx)?;
         let suffix = self.prove_range(idx, total)?;
         let (si, local) = self.locate(idx, true)?;
@@ -547,7 +633,7 @@ impl<B: PcdBackend> ShardedRope<B> {
     }
 
     /// Produce O(1) light-client proofs `(elem, P, S)` for deleting index `i`,
-    /// then apply the deletion locally to the owning shard.
+    /// then apply the deletion locally to the owning shard (failure-atomic).
     pub fn delete_with_proof(&mut self, idx: u64) -> Result<ElemProof<B::Proof>> {
         let total = self.len();
         ensure!(idx < total, "delete index out of bounds");
@@ -584,11 +670,13 @@ impl<B: PcdBackend> ShardedRope<B> {
 
     /// Elastic shard migration: move `k` elements from the right end of `shard_idx`
     /// to the left end of `shard_idx + 1` with zero re-proving of the migrated subtree
-    /// and zero change to `root_statement()`.
+    /// and zero change to `root_statement()` (failure-atomic).
     pub fn migrate_right(&mut self, shard_idx: usize, k: u64) -> Result<()> {
         ensure!(shard_idx + 1 < self.shards.len(), "no right neighbor shard");
-        let suffix = self.shards[shard_idx].split_off_suffix(&self.backend, k)?;
-        self.shards[shard_idx + 1].prepend_rope(&self.backend, suffix)?;
+        let (new_left, suffix) = self.shards[shard_idx].split_suffix_parts(&self.backend, k)?;
+        let new_right = self.shards[shard_idx + 1].with_prepended(&self.backend, suffix)?;
+        self.shards[shard_idx].root = new_left;
+        self.shards[shard_idx + 1].root = new_right;
         Ok(())
     }
 
@@ -646,10 +734,12 @@ impl LightClient {
         let p = Self::verify_opt(backend, prefix)?;
         let s = Self::verify_opt(backend, suffix)?;
         ensure!(p.count == idx, "prefix count {} != index {idx}", p.count);
-        ensure!(
-            p.count + 1 + s.count == self.root.count,
-            "total count mismatch"
-        );
+        let total = p
+            .count
+            .checked_add(1)
+            .and_then(|c| c.checked_add(s.count))
+            .ok_or_else(|| anyhow!("total count overflow"))?;
+        ensure!(total == self.root.count, "total count mismatch");
         let recomputed = p.digest.mul(leaf_matrix(elem)).mul(s.digest);
         ensure!(recomputed == self.root.digest, "root digest mismatch");
         Ok(())
@@ -665,15 +755,21 @@ impl LightClient {
         middle: &ProvenRange<B::Proof>,
         suffix: &Option<ProvenRange<B::Proof>>,
     ) -> Result<()> {
+        ensure!(lo < hi, "invalid empty or inverted slice [{lo}, {hi})");
         let p = Self::verify_opt(backend, prefix)?;
         backend.verify(&middle.stmt, &middle.proof)?;
         let s = Self::verify_opt(backend, suffix)?;
         ensure!(p.count == lo, "prefix count mismatch");
-        ensure!(middle.stmt.count == hi - lo, "slice count mismatch");
-        ensure!(
-            p.count + middle.stmt.count + s.count == self.root.count,
-            "total count mismatch"
-        );
+        let expected_len = hi
+            .checked_sub(lo)
+            .ok_or_else(|| anyhow!("slice bounds underflow"))?;
+        ensure!(middle.stmt.count == expected_len, "slice count mismatch");
+        let total = p
+            .count
+            .checked_add(middle.stmt.count)
+            .and_then(|c| c.checked_add(s.count))
+            .ok_or_else(|| anyhow!("total count overflow"))?;
+        ensure!(total == self.root.count, "total count mismatch");
         let recomputed = p.digest.mul(middle.stmt.digest).mul(s.digest);
         ensure!(recomputed == self.root.digest, "root digest mismatch");
         Ok(())
@@ -688,6 +784,15 @@ impl LightClient {
         prefix: &Option<ProvenRange<B::Proof>>,
         suffix: &Option<ProvenRange<B::Proof>>,
     ) -> Result<()> {
+        let new_count = self
+            .root
+            .count
+            .checked_add(1)
+            .ok_or_else(|| anyhow!("root count overflow"))?;
+        ensure!(
+            new_count < MAX_COUNT,
+            "insert would reach or exceed maximum count 2^48"
+        );
         let p = Self::verify_opt(backend, prefix)?;
         let s = Self::verify_opt(backend, suffix)?;
         ensure!(
@@ -695,14 +800,18 @@ impl LightClient {
             "prefix count {} != insert idx {idx}",
             p.count
         );
-        ensure!(p.count + s.count == self.root.count, "old count mismatch");
+        let old_total = p
+            .count
+            .checked_add(s.count)
+            .ok_or_else(|| anyhow!("old count overflow"))?;
+        ensure!(old_total == self.root.count, "old count mismatch");
         ensure!(
             p.digest.mul(s.digest) == self.root.digest,
             "old root digest mismatch"
         );
         self.root = Statement {
             digest: p.digest.mul(leaf_matrix(elem)).mul(s.digest),
-            count: self.root.count + 1,
+            count: new_count,
         };
         Ok(())
     }
@@ -716,12 +825,17 @@ impl LightClient {
         prefix: &Option<ProvenRange<B::Proof>>,
         suffix: &Option<ProvenRange<B::Proof>>,
     ) -> Result<()> {
+        let new_count = self
+            .root
+            .count
+            .checked_sub(1)
+            .ok_or_else(|| anyhow!("cannot delete from empty sequence"))?;
         self.verify_read(backend, idx, elem, prefix, suffix)?;
         let p_dig = prefix.as_ref().map_or(MatSL2::IDENTITY, |x| x.stmt.digest);
         let s_dig = suffix.as_ref().map_or(MatSL2::IDENTITY, |x| x.stmt.digest);
         self.root = Statement {
             digest: p_dig.mul(s_dig),
-            count: self.root.count - 1,
+            count: new_count,
         };
         Ok(())
     }

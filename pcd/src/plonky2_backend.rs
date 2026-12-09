@@ -1,17 +1,22 @@
-//! Real 2-to-1 cyclic recursive Plonky2 PCD backend over SL(2, F_{p^4}).
+//! Real 2-to-1 cyclic recursive Plonky2 PLONK+FRI PCD backend over SL(2, F_{p^4}).
 //!
 //! One single cyclic `CircuitData` proves both:
 //! - Base case (`is_merge = false`): `digest = leaf_matrix(elem)`, `count = 1`.
 //! - Merge case (`is_merge = true`): verifies TWO cyclic child proofs `L` and `R`
 //!   and enforces `digest = L.digest · R.digest`, `count = L.count + R.count`,
-//!   and `0 < count < 2^32` (preventing mod-p wraparound).
+//!   and `1 <= count < 2^48` (preventing mod-p wraparound).
+//!
+//! Security parameters: uses `CircuitConfig::standard_recursion_config()` over `D = 2`
+//! (`QuadraticExtension<GoldilocksField>`), giving ~100-bit conjectured PLONK+FRI soundness
+//! (28 FRI queries × 3 rate bits + 16 PoW bits; ~58-bit provable Johnson bound) with
+//! `zero_knowledge = false` (non-ZK; proofs do not hide witnesses).
 //!
 //! Every leaf proof, internal node proof, migrated shard proof, and folded light-client
 //! proof shares the exact same proof type and O(1) verifier key.
 
 use crate::backend::PcdBackend;
-use crate::sl2::{LeafElem, MatSL2Target, Statement, F};
-use anyhow::{ensure, Result};
+use crate::sl2::{LeafElem, MatSL2Target, Statement, F, MAX_COUNT};
+use anyhow::{anyhow, ensure, Result};
 use plonky2::field::types::Field;
 use plonky2::gates::constant::ConstantGate;
 use plonky2::gates::noop::NoopGate;
@@ -143,6 +148,7 @@ impl Plonky2Backend {
         }
 
         let circuit_data = builder.build::<C>();
+        assert_eq!(circuit_data.common, common_data);
         let dummy_proof = cyclic_base_proof(
             &common_data,
             &circuit_data.verifier_only,
@@ -179,7 +185,7 @@ impl PcdBackend for Plonky2Backend {
         pw.set_verifier_data_target(&self.verifier_data_target, &self.circuit_data.verifier_only)?;
 
         let proof = self.circuit_data.prove(pw)?;
-        let stmt = Statement::from_fields(&proof.public_inputs);
+        let stmt = Statement::try_from_fields(&proof.public_inputs)?;
         Ok((stmt, proof))
     }
 
@@ -190,13 +196,32 @@ impl PcdBackend for Plonky2Backend {
         right_stmt: &Statement,
         right_proof: &Self::Proof,
     ) -> Result<(Statement, Self::Proof)> {
+        let expected_pis = self.circuit_data.common.num_public_inputs;
         ensure!(
-            Statement::from_fields(&left_proof.public_inputs) == *left_stmt,
+            left_proof.public_inputs.len() == expected_pis,
+            "left proof public inputs length {} != expected {expected_pis}",
+            left_proof.public_inputs.len()
+        );
+        ensure!(
+            right_proof.public_inputs.len() == expected_pis,
+            "right proof public inputs length {} != expected {expected_pis}",
+            right_proof.public_inputs.len()
+        );
+        ensure!(
+            Statement::try_from_fields(&left_proof.public_inputs)? == *left_stmt,
             "left proof public inputs do not match left_stmt"
         );
         ensure!(
-            Statement::from_fields(&right_proof.public_inputs) == *right_stmt,
+            Statement::try_from_fields(&right_proof.public_inputs)? == *right_stmt,
             "right proof public inputs do not match right_stmt"
+        );
+        let expected_stmt = left_stmt
+            .checked_combine(*right_stmt)
+            .ok_or_else(|| anyhow!("merged statement count overflow"))?;
+        ensure!(
+            expected_stmt.count < MAX_COUNT,
+            "merged count {} exceeds 2^48 bound",
+            expected_stmt.count
         );
 
         let mut pw = PartialWitness::new();
@@ -209,20 +234,28 @@ impl PcdBackend for Plonky2Backend {
         pw.set_verifier_data_target(&self.verifier_data_target, &self.circuit_data.verifier_only)?;
 
         let proof = self.circuit_data.prove(pw)?;
-        let stmt = Statement::from_fields(&proof.public_inputs);
-        ensure!(
-            stmt == left_stmt.combine(*right_stmt),
-            "merged proof statement mismatch"
-        );
+        let stmt = Statement::try_from_fields(&proof.public_inputs)?;
+        ensure!(stmt == expected_stmt, "merged proof statement mismatch");
         Ok((stmt, proof))
     }
 
     fn verify(&self, stmt: &Statement, proof: &Self::Proof) -> Result<()> {
+        let expected_pis = self.circuit_data.common.num_public_inputs;
         ensure!(
-            Statement::from_fields(&proof.public_inputs) == *stmt,
+            proof.public_inputs.len() == expected_pis,
+            "proof public inputs length {} != expected {expected_pis}",
+            proof.public_inputs.len()
+        );
+        ensure!(
+            Statement::try_from_fields(&proof.public_inputs)? == *stmt,
             "proof public inputs do not match claimed statement"
         );
         ensure!(stmt.count >= 1, "proof must represent non-empty range");
+        ensure!(
+            stmt.count < MAX_COUNT,
+            "proof count {} exceeds 2^48 bound",
+            stmt.count
+        );
         check_cyclic_proof_verifier_data(
             proof,
             &self.circuit_data.verifier_only,

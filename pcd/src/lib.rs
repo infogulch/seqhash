@@ -3,7 +3,8 @@
 //! - [`sl2`]: Goldilocks quartic extension F_{p^4} = F_p[W]/(W^4 - 7) (q ≈ 2^256),
 //!   SL(2, F_{p^4}) arithmetic, and the 3-multiplication shear-triple leaf bijection.
 //! - [`backend`]: Pluggable `PcdBackend` trait + instant `MockBackend`.
-//! - [`plonky2_backend`]: Real 2-to-1 cyclic recursive Plonky2 STARK PCD (no trusted setup).
+//! - [`plonky2_backend`]: Real 2-to-1 cyclic recursive Plonky2 PLONK+FRI PCD (~100-bit
+//!   conjectured soundness, non-ZK, no trusted setup).
 //! - [`rope`]: Balanced verifiable `Rope`, elastic `ShardedRope` with zero-root-change
 //!   shard migration, and O(1) `LightClient`.
 
@@ -18,7 +19,7 @@ pub use backend::{MockBackend, PcdBackend};
 pub use plonky2_backend::Plonky2Backend;
 pub use rope::{LightClient, ProvenRange, Rope, ShardedRope};
 pub use sl2::{
-    bytes_to_leaf, element_matrix, leaf_matrix, linear_hash, LeafElem, MatSL2, Statement,
+    bytes_to_leaf, element_matrix, leaf_matrix, linear_hash, LeafElem, MatSL2, Statement, MAX_COUNT,
 };
 
 #[cfg(test)]
@@ -132,5 +133,28 @@ mod tests {
         assert!(client
             .verify_read(rope.backend(), 0, elem0, &p0, &s0)
             .is_ok());
+
+        // Untrusted / malformed proofs with truncated public_inputs must return Err, never panic.
+        let valid_pr = s0.expect("non-empty suffix after elem0");
+        for trunc_len in [0usize, 1, 16, 17, valid_pr.proof.public_inputs.len() - 1] {
+            let mut bad_proof = valid_pr.proof.clone();
+            bad_proof.public_inputs.truncate(trunc_len);
+            assert!(
+                rope.backend().verify(&valid_pr.stmt, &bad_proof).is_err(),
+                "expected Err for verify with {trunc_len} public inputs"
+            );
+            assert!(
+                rope.backend()
+                    .prove_merge(&valid_pr.stmt, &bad_proof, &valid_pr.stmt, &valid_pr.proof)
+                    .is_err(),
+                "expected Err for prove_merge with truncated left proof ({trunc_len} PIs)"
+            );
+            assert!(
+                rope.backend()
+                    .prove_merge(&valid_pr.stmt, &valid_pr.proof, &valid_pr.stmt, &bad_proof)
+                    .is_err(),
+                "expected Err for prove_merge with truncated right proof ({trunc_len} PIs)"
+            );
+        }
     }
 }

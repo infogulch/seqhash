@@ -24,6 +24,18 @@ pub type F2 = QuadraticExtension<F>;
 /// Non-residue `w = 7` for Goldilocks F_{p^2} = F_p[u]/(u^2 - 7) and F_{p^4} = F_p[W]/(W^4 - 7).
 const W_CONST: u64 = 7;
 
+/// Exclusive upper bound on valid sequence/statement counts (`2^48`).
+/// Matches the 48-bit range check in `Plonky2Backend` so `L.count + R.count < 2^49 < p`.
+pub const MAX_COUNT: u64 = 1u64 << 48;
+
+/// Explicit Poseidon domain-separation tags (all `< 2^63 < Goldilocks p`).
+/// Ensures `bytes_to_leaf` and the three `leaf_matrix` shear hashes never share a
+/// permutation input, even on empty/zero payloads under unpadded Poseidon.
+const DOMAIN_BYTES_TO_LEAF: u64 = u64::from_le_bytes(*b"sqh_leaf");
+const DOMAIN_LEAF_MAT_X: u64 = u64::from_le_bytes(*b"sqh_matX");
+const DOMAIN_LEAF_MAT_Y: u64 = u64::from_le_bytes(*b"sqh_matY");
+const DOMAIN_LEAF_MAT_Z: u64 = u64::from_le_bytes(*b"sqh_matZ");
+
 /// Fixed-width leaf payload committed inside a leaf proof (4 Goldilocks elements ≈ 256 bits).
 pub type LeafElem = [F; 4];
 
@@ -196,14 +208,16 @@ impl Statement {
         count: 0,
     };
 
-    pub fn combine(self, right: Self) -> Self {
-        Self {
+    pub fn checked_combine(self, right: Self) -> Option<Self> {
+        Some(Self {
             digest: self.digest.mul(right.digest),
-            count: self
-                .count
-                .checked_add(right.count)
-                .expect("statement count overflow"),
-        }
+            count: self.count.checked_add(right.count)?,
+        })
+    }
+
+    pub fn combine(self, right: Self) -> Self {
+        self.checked_combine(right)
+            .expect("statement count overflow")
     }
 
     pub fn to_fields(self) -> [F; Self::NUM_FIELDS] {
@@ -214,18 +228,30 @@ impl Statement {
         out
     }
 
-    pub fn from_fields(slice: &[F]) -> Self {
-        assert!(slice.len() >= Self::NUM_FIELDS);
-        Self {
+    /// Fallibly parse a `Statement` from the first 17 Goldilocks field elements of `slice`.
+    pub fn try_from_fields(slice: &[F]) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            slice.len() >= Self::NUM_FIELDS,
+            "statement requires at least {} field elements, got {}",
+            Self::NUM_FIELDS,
+            slice.len()
+        );
+        Ok(Self {
             digest: MatSL2::from_limbs(&slice[..16]),
             count: slice[16].to_canonical_u64(),
-        }
+        })
+    }
+
+    pub fn from_fields(slice: &[F]) -> Self {
+        Self::try_from_fields(slice).expect("statement requires at least 17 field elements")
     }
 }
 
-/// Hash arbitrary bytes into a 4-limb Goldilocks `LeafElem` via Poseidon (4 bytes per limb + length).
+/// Hash arbitrary bytes into a 4-limb Goldilocks `LeafElem` via domain-separated Poseidon
+/// (`[DOMAIN_BYTES_TO_LEAF, len, w0, ...]`, 4 bytes per limb).
 pub fn bytes_to_leaf(data: &[u8]) -> LeafElem {
-    let mut fields = Vec::with_capacity(data.len().div_ceil(4) + 1);
+    let mut fields = Vec::with_capacity(data.len().div_ceil(4) + 2);
+    fields.push(F::from_canonical_u64(DOMAIN_BYTES_TO_LEAF));
     fields.push(F::from_canonical_u64(data.len() as u64));
     for chunk in data.chunks(4) {
         let mut buf = [0u8; 4];
@@ -238,9 +264,9 @@ pub fn bytes_to_leaf(data: &[u8]) -> LeafElem {
 /// Map a `LeafElem` to a uniform matrix in SL(2, F_{p^4}) via 3 domain-separated Poseidon calls
 /// + the 3-multiplication shear-triple bijection.
 pub fn leaf_matrix(elem: LeafElem) -> MatSL2 {
-    let h = |tag: u64| {
+    let h = |domain_tag: u64| {
         let inp = [
-            F::from_canonical_u64(tag),
+            F::from_canonical_u64(domain_tag),
             elem[0],
             elem[1],
             elem[2],
@@ -248,7 +274,11 @@ pub fn leaf_matrix(elem: LeafElem) -> MatSL2 {
         ];
         Fp4::from_limbs(hash_n_to_hash_no_pad::<F, PoseidonPermutation<F>>(&inp).elements)
     };
-    MatSL2::from_shear_triple(h(0), h(1), h(2))
+    MatSL2::from_shear_triple(
+        h(DOMAIN_LEAF_MAT_X),
+        h(DOMAIN_LEAF_MAT_Y),
+        h(DOMAIN_LEAF_MAT_Z),
+    )
 }
 
 /// Convenience: map raw bytes directly to its SL(2, F_{p^4}) matrix.
@@ -395,18 +425,18 @@ impl MatSL2Target {
         }
     }
 
-    /// In-circuit leaf_matrix(elem): 3 Poseidon hashes + shear-triple bijection.
+    /// In-circuit leaf_matrix(elem): 3 domain-separated Poseidon hashes + shear-triple bijection.
     pub fn from_leaf_elem(builder: &mut CircuitBuilder<F, 2>, elem: [Target; 4]) -> Self {
-        let mut h = |tag: u64| {
-            let tag_t = builder.constant(F::from_canonical_u64(tag));
+        let mut h = |domain_tag: u64| {
+            let tag_t = builder.constant(F::from_canonical_u64(domain_tag));
             let out = builder.hash_n_to_hash_no_pad::<PoseidonHash>(vec![
                 tag_t, elem[0], elem[1], elem[2], elem[3],
             ]);
             Fp4Target::from_targets(out.elements)
         };
-        let x = h(0);
-        let y = h(1);
-        let z = h(2);
+        let x = h(DOMAIN_LEAF_MAT_X);
+        let y = h(DOMAIN_LEAF_MAT_Y);
+        let z = h(DOMAIN_LEAF_MAT_Z);
         Self::from_shear_triple(builder, x, y, z)
     }
 
@@ -477,5 +507,58 @@ mod tests {
         assert_eq!(m2.det(), Fp4::ONE);
         assert_eq!(m1.mul(m1.inv_sl2()), MatSL2::IDENTITY);
         assert_ne!(m1.mul(m2), m2.mul(m1));
+    }
+
+    #[test]
+    fn statement_try_from_fields_rejects_short_slices() {
+        let stmt = Statement {
+            digest: element_matrix(b"sample"),
+            count: 42,
+        };
+        let fields = stmt.to_fields();
+        for len in [0usize, 1, 8, 16] {
+            assert!(Statement::try_from_fields(&fields[..len]).is_err());
+        }
+        assert_eq!(Statement::try_from_fields(&fields).unwrap(), stmt);
+        let mut extended = fields.to_vec();
+        extended.push(F::from_canonical_u64(999));
+        assert_eq!(Statement::try_from_fields(&extended).unwrap(), stmt);
+    }
+
+    #[test]
+    fn poseidon_domain_separation_no_overlap_on_zero_inputs() {
+        let zero_elem = [F::ZERO; 4];
+        let zero_mat = leaf_matrix(zero_elem);
+        // Previously bytes_to_leaf(b"") == h(0)(zero_elem) and bytes_to_leaf(&[0]) == h(1)(zero_elem).
+        let empty_leaf = bytes_to_leaf(b"");
+        let one_zero_leaf = bytes_to_leaf(&[0]);
+        let two_zero_leaf = bytes_to_leaf(&[0, 0]);
+        assert_ne!(Fp4::from_limbs(empty_leaf), zero_mat.c);
+        assert_ne!(Fp4::from_limbs(one_zero_leaf), zero_mat.c);
+        assert_ne!(Fp4::from_limbs(two_zero_leaf), zero_mat.c);
+
+        // Also check direct hash outputs of all four domain tags differ on all-zero payloads.
+        let h_tag = |tag: u64| {
+            hash_n_to_hash_no_pad::<F, PoseidonPermutation<F>>(&[
+                F::from_canonical_u64(tag),
+                F::ZERO,
+                F::ZERO,
+                F::ZERO,
+                F::ZERO,
+            ])
+            .elements
+        };
+        let hx = h_tag(DOMAIN_LEAF_MAT_X);
+        let hy = h_tag(DOMAIN_LEAF_MAT_Y);
+        let hz = h_tag(DOMAIN_LEAF_MAT_Z);
+        assert_ne!(empty_leaf, hx);
+        assert_ne!(empty_leaf, hy);
+        assert_ne!(empty_leaf, hz);
+        assert_ne!(one_zero_leaf, hx);
+        assert_ne!(one_zero_leaf, hy);
+        assert_ne!(one_zero_leaf, hz);
+        assert_ne!(hx, hy);
+        assert_ne!(hy, hz);
+        assert_ne!(hx, hz);
     }
 }

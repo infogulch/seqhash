@@ -54,7 +54,9 @@ impl PcdBackend for MockBackend {
     ) -> Result<(Statement, Self::Proof)> {
         self.verify(left_stmt, left_proof)?;
         self.verify(right_stmt, right_proof)?;
-        let stmt = left_stmt.combine(*right_stmt);
+        let stmt = left_stmt
+            .checked_combine(*right_stmt)
+            .ok_or_else(|| anyhow::anyhow!("statement count overflow"))?;
         Ok((stmt, MockProof { stmt }))
     }
 
