@@ -8,6 +8,7 @@ use std::path::PathBuf;
 enum Construction {
     Gf2e64,
     Gf2e127,
+    Fp256,
 }
 
 #[derive(Parser)]
@@ -49,6 +50,25 @@ fn main() {
             println!("wrote {} ({} bytes)", args.output.display(), bytes.len());
             println!("sha256 {}", seqhash::gf2e127::table_sha256(&bytes));
             println!("context {:?}", seqhash::gf2e127::CONTEXT);
+            if let Some(p) = args.indices {
+                fs::write(&p, idx).unwrap();
+            }
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "indices:").unwrap();
+            for (i, &v) in idx.iter().enumerate() {
+                if i % 32 == 0 {
+                    writeln!(out).unwrap();
+                }
+                write!(out, "{v} ").unwrap();
+            }
+            writeln!(out).unwrap();
+        }
+        Construction::Fp256 => {
+            let (bytes, idx) = seqhash::fp256::generate_table();
+            fs::write(&args.output, bytes).unwrap();
+            println!("wrote {} ({} bytes)", args.output.display(), bytes.len());
+            println!("sha256 {}", seqhash::fp256::table_sha256(&bytes));
+            println!("context {:?}", seqhash::fp256::CONTEXT);
             if let Some(p) = args.indices {
                 fs::write(&p, idx).unwrap();
             }

@@ -55,4 +55,24 @@ fn main() {
         }
         s
     });
+    bench("fp256 (bytes)", 4 * 1024 * 1024, |d| {
+        let h = seqhash::fp256::hash(d);
+        let mut s = 0u64;
+        for chunk in h.chunks_exact(8) {
+            s ^= u64::from_le_bytes(chunk.try_into().unwrap());
+        }
+        s
+    });
+    bench("fp256 (1KiB elem)", 32 * 1024 * 1024, |d| {
+        let mut h = seqhash::fp256::Hasher::new();
+        for chunk in d.chunks(1024) {
+            h.update_element(chunk);
+        }
+        let dig = h.finalize();
+        let mut s = 0u64;
+        for chunk in dig.chunks_exact(8) {
+            s ^= u64::from_le_bytes(chunk.try_into().unwrap());
+        }
+        s
+    });
 }
