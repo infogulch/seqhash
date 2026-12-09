@@ -38,7 +38,7 @@ pub fn element_matrix(element: &[u8]) -> Mat256 {
         let Ok(z) = Fp256::from_le_bytes(buf[64..96].try_into().unwrap()) else {
             continue;
         };
-        return Mat256::from_shear_triple(x, y, z);
+        return Mat256::from_shear_triple(x, y, z).canonical();
     }
 }
 
@@ -81,6 +81,7 @@ impl Hasher {
     }
 
     pub fn from_matrix(m: Mat256) -> Self {
+        debug_assert_eq!(m.det(), Fp256::ONE, "Mat256 must lie in SL(2, F_p)");
         Self { acc: m }
     }
 
@@ -125,7 +126,7 @@ impl Hasher {
     }
 
     pub fn as_matrix(&self) -> Mat256 {
-        self.acc
+        self.acc.canonical()
     }
 
     pub fn finalize(self) -> Digest {
@@ -166,4 +167,34 @@ pub fn empty_digest() -> Digest {
 /// Raw embedded table bytes (32768).
 pub fn table_bytes() -> &'static [u8; 32768] {
     EMBEDDED_TABLE
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn element_matrix_and_as_matrix_are_canonical() {
+        for i in 0u32..64 {
+            let input = i.to_le_bytes();
+            let m = element_matrix(&input);
+            assert!(m.is_canonical_sign());
+            assert_eq!(m.det(), Fp256::ONE);
+            let parsed = Mat256::from_bytes(&hash_element(&input)).unwrap();
+            assert_eq!(m, parsed);
+            assert_eq!(
+                (m.a, m.b, m.c, m.d),
+                (parsed.a, parsed.b, parsed.c, parsed.d)
+            );
+
+            let mut h = Hasher::new();
+            h.update_element(&input);
+            h.update(&input);
+            let a = h.as_matrix();
+            let f = h.finalize_matrix();
+            assert!(a.is_canonical_sign());
+            assert_eq!(a, f);
+            assert_eq!((a.a, a.b, a.c, a.d), (f.a, f.b, f.c, f.d));
+        }
+    }
 }

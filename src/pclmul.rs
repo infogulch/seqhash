@@ -136,7 +136,12 @@ pub fn gf64_mat_mul(x: &[u64; 4], y: &[u64; 4]) -> [u64; 4] {
             unsafe {
                 return gf64_mat_mul_pclmul(x, y);
             }
-            #[cfg(not(target_arch = "x86_64"))]
+            #[cfg(target_arch = "aarch64")]
+            // SAFETY: backend() verified aes/pmull.
+            unsafe {
+                return gf64_mat_mul_pmull(x, y);
+            }
+            #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
             {
                 gf64_mat_mul_via_clmul(x, y, clmul64)
             }
@@ -253,7 +258,13 @@ pub fn gf64_absorb(acc: &mut [u64; 4], table: &[[u64; 4]; 256], data: &[u8]) {
                 gf64_absorb_pclmul(acc, table, data);
                 return;
             }
-            #[cfg(not(target_arch = "x86_64"))]
+            #[cfg(target_arch = "aarch64")]
+            // SAFETY: backend() verified aes/pmull.
+            unsafe {
+                gf64_absorb_pmull(acc, table, data);
+                return;
+            }
+            #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
             gf64_absorb_portable(acc, table, data, clmul64);
         }
         Backend::Software => gf64_absorb_portable(acc, table, data, clmul64_soft),
@@ -336,6 +347,75 @@ unsafe fn gf64_absorb_pclmul(acc: &mut [u64; 4], table: &[[u64; 4]; 256], data: 
         _mm_cvtsi128_si64(a1) as u64,
         _mm_extract_epi64(a1, 1) as u64,
     ];
+}
+
+#[cfg(target_arch = "aarch64")]
+macro_rules! gf64_mul_pmull_inline {
+    ($x:expr, $y:expr) => {{
+        let x = $x;
+        let y = $y;
+        [
+            gf64_reduce_u128((vmull_p64(x[0], y[0]) ^ vmull_p64(x[1], y[2])) as u128),
+            gf64_reduce_u128((vmull_p64(x[0], y[1]) ^ vmull_p64(x[1], y[3])) as u128),
+            gf64_reduce_u128((vmull_p64(x[2], y[0]) ^ vmull_p64(x[3], y[2])) as u128),
+            gf64_reduce_u128((vmull_p64(x[2], y[1]) ^ vmull_p64(x[3], y[3])) as u128),
+        ]
+    }};
+}
+
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "aes")]
+unsafe fn gf64_mat_mul_pmull(x: &[u64; 4], y: &[u64; 4]) -> [u64; 4] {
+    use core::arch::aarch64::vmull_p64;
+    gf64_mul_pmull_inline!(*x, *y)
+}
+
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "aes")]
+unsafe fn gf64_absorb_pmull(acc: &mut [u64; 4], table: &[[u64; 4]; 256], data: &[u8]) {
+    use core::arch::aarch64::vmull_p64;
+
+    let mut a = *acc;
+    if data.len() >= PARALLEL_THRESHOLD {
+        // 4 independent lanes break the PMULL loop-carried latency chain
+        // while remaining bit-identical by associativity.
+        let q = data.len() / 4;
+        let p0 = data.as_ptr();
+        let p1 = p0.add(q);
+        let p2 = p1.add(q);
+        let p3 = p2.add(q);
+
+        let id = [1u64, 0, 0, 1];
+        let mut b = id;
+        let mut c = id;
+        let mut d = id;
+
+        let mut i = 0usize;
+        while i < q {
+            let y0 = table[*p0.add(i) as usize];
+            let y1 = table[*p1.add(i) as usize];
+            let y2 = table[*p2.add(i) as usize];
+            let y3 = table[*p3.add(i) as usize];
+
+            a = gf64_mul_pmull_inline!(a, y0);
+            b = gf64_mul_pmull_inline!(b, y1);
+            c = gf64_mul_pmull_inline!(c, y2);
+            d = gf64_mul_pmull_inline!(d, y3);
+            i += 1;
+        }
+        // Remaining 0..3 bytes at the tail of lane 3.
+        for &byte in &data[q * 4..] {
+            d = gf64_mul_pmull_inline!(d, table[byte as usize]);
+        }
+        let ab = gf64_mul_pmull_inline!(a, b);
+        let cd = gf64_mul_pmull_inline!(c, d);
+        a = gf64_mul_pmull_inline!(ab, cd);
+    } else {
+        for &byte in data {
+            a = gf64_mul_pmull_inline!(a, table[byte as usize]);
+        }
+    }
+    *acc = a;
 }
 
 #[cfg(test)]

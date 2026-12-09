@@ -15,22 +15,22 @@ use std::time::Instant;
 type Hash32 = [u8; 32];
 
 #[inline]
-fn blake3_leaf(data: &[u8]) -> Hash32 {
-    let mut h = blake3::Hasher::new();
-    h.update(&[0x00]);
-    h.update(data);
-    *h.finalize().as_bytes()
+fn blake3_leaf(data: &[u8; 32]) -> Hash32 {
+    let mut buf = [0u8; 33];
+    buf[0] = 0x00;
+    buf[1..33].copy_from_slice(data);
+    *blake3::hash(&buf).as_bytes()
 }
 
 #[inline]
 fn blake3_branch(lc: u64, lh: &Hash32, rc: u64, rh: &Hash32) -> Hash32 {
-    let mut h = blake3::Hasher::new();
-    h.update(&[0x01]);
-    h.update(&lc.to_le_bytes());
-    h.update(lh);
-    h.update(&rc.to_le_bytes());
-    h.update(rh);
-    *h.finalize().as_bytes()
+    let mut buf = [0u8; 81];
+    buf[0] = 0x01;
+    buf[1..9].copy_from_slice(&lc.to_le_bytes());
+    buf[9..41].copy_from_slice(lh);
+    buf[41..49].copy_from_slice(&rc.to_le_bytes());
+    buf[49..81].copy_from_slice(rh);
+    *blake3::hash(&buf).as_bytes()
 }
 
 #[derive(Clone)]
@@ -48,18 +48,22 @@ enum MNode {
     },
 }
 
-/// One step in a Merkle rope inclusion/index proof.
+/// One step in a Merkle rope inclusion / insert proof.
 #[derive(Clone, Copy)]
 struct Step {
     sibling_hash: Hash32,
     sibling_count: u64,
+    /// AVL height of the sibling subtree (needed to replay exact AVL rotations on insert).
+    sibling_height: u8,
     /// true = sibling is on the LEFT (our node is on the right).
     sibling_is_left: bool,
 }
 
 impl Step {
-    /// Serialized wire size: 32-byte hash + 8-byte count + 1-byte direction = 41 bytes.
-    const WIRE_BYTES: usize = 41;
+    /// Read-proof wire size: 32-byte hash + 8-byte count + 1-byte direction = 41 bytes.
+    const READ_WIRE_BYTES: usize = 41;
+    /// Insert-proof wire size: read step + 1-byte sibling AVL height = 42 bytes.
+    const INSERT_WIRE_BYTES: usize = 42;
 }
 
 impl MNode {
@@ -166,7 +170,7 @@ impl MNode {
             }
             Self::Branch { left, right, .. } => {
                 let lc = left.count();
-                if idx <= lc {
+                if idx < lc {
                     let new_l = Self::insert(left, idx, data);
                     Self::balance(new_l, right)
                 } else {
@@ -201,6 +205,7 @@ impl MNode {
                     steps.push(Step {
                         sibling_hash: right.hash(),
                         sibling_count: right.count(),
+                        sibling_height: right.height() as u8,
                         sibling_is_left: false,
                     });
                     val
@@ -209,6 +214,7 @@ impl MNode {
                     steps.push(Step {
                         sibling_hash: left.hash(),
                         sibling_count: left.count(),
+                        sibling_height: left.height() as u8,
                         sibling_is_left: true,
                     });
                     val
@@ -241,9 +247,130 @@ fn verify_merkle_read(
     cur_hash == *root_hash && cur_count == root_count && idx == want_idx
 }
 
-/// O(log N) light-client verification of an unbalanced splice `insert(idx, new_elem)`
-/// before rebalancing (splicing `new_elem` to the left of `existing_elem` at `idx`).
-fn verify_merkle_insert_splice(
+/// Partial Merkle-AVL tree node used during light-client insert verification to replay
+/// exact AVL rotations along the authenticated path (all rotated subtrees are already on
+/// or adjacent to the insertion path, so zero extra sibling hashes are needed).
+enum VNode {
+    Opaque {
+        hash: Hash32,
+        count: u64,
+        height: u32,
+    },
+    Branch {
+        left: Box<VNode>,
+        right: Box<VNode>,
+        hash: Hash32,
+        count: u64,
+        height: u32,
+    },
+}
+
+impl VNode {
+    fn hash(&self) -> Hash32 {
+        match self {
+            Self::Opaque { hash, .. } | Self::Branch { hash, .. } => *hash,
+        }
+    }
+
+    fn count(&self) -> u64 {
+        match self {
+            Self::Opaque { count, .. } | Self::Branch { count, .. } => *count,
+        }
+    }
+
+    fn height(&self) -> u32 {
+        match self {
+            Self::Opaque { height, .. } | Self::Branch { height, .. } => *height,
+        }
+    }
+
+    fn opaque(hash: Hash32, count: u64, height: u32) -> Box<Self> {
+        Box::new(Self::Opaque {
+            hash,
+            count,
+            height,
+        })
+    }
+
+    fn branch(left: Box<Self>, right: Box<Self>) -> Box<Self> {
+        let lc = left.count();
+        let rc = right.count();
+        let hash = blake3_branch(lc, &left.hash(), rc, &right.hash());
+        let height = 1 + left.height().max(right.height());
+        Box::new(Self::Branch {
+            left,
+            right,
+            hash,
+            count: lc + rc,
+            height,
+        })
+    }
+
+    fn balance(left: Box<Self>, right: Box<Self>) -> Option<Box<Self>> {
+        let lh = left.height();
+        let rh = right.height();
+        if lh > rh + 1 {
+            let Self::Branch {
+                left: ll,
+                right: lr,
+                ..
+            } = *left
+            else {
+                return None;
+            };
+            if ll.height() >= lr.height() {
+                Some(Self::branch(ll, Self::branch(lr, right)))
+            } else {
+                let Self::Branch {
+                    left: lrl,
+                    right: lrr,
+                    ..
+                } = *lr
+                else {
+                    return None;
+                };
+                Some(Self::branch(
+                    Self::branch(ll, lrl),
+                    Self::branch(lrr, right),
+                ))
+            }
+        } else if rh > lh + 1 {
+            let Self::Branch {
+                left: rl,
+                right: rr,
+                ..
+            } = *right
+            else {
+                return None;
+            };
+            if rr.height() >= rl.height() {
+                Some(Self::branch(Self::branch(left, rl), rr))
+            } else {
+                let Self::Branch {
+                    left: rll,
+                    right: rlr,
+                    ..
+                } = *rl
+                else {
+                    return None;
+                };
+                Some(Self::branch(Self::branch(left, rll), Self::branch(rlr, rr)))
+            }
+        } else {
+            Some(Self::branch(left, right))
+        }
+    }
+}
+
+/// O(log N) light-client verification of `MNode::insert(want_idx, new_elem)` including exact
+/// AVL rebalancing rotations.
+///
+/// For `want_idx < old_count`, `steps` is the read proof of `existing_elem = A[want_idx]`,
+/// and `new_elem` is inserted to the left of `existing_elem`.
+/// For `want_idx == old_count` (append), `steps` is the read proof of the last element
+/// `existing_elem = A[old_count - 1]`, and `new_elem` is inserted to its right.
+/// Returns the exact post-insert `(new_root_hash, old_count + 1)` matching `MNode::insert`.
+fn verify_merkle_insert(
     old_root: &Hash32,
     old_count: u64,
     want_idx: u64,
@@ -251,20 +378,35 @@ fn verify_merkle_insert_splice(
     new_elem: &[u8; 32],
     steps: &[Step],
 ) -> Option<(Hash32, u64)> {
-    if !verify_merkle_read(old_root, old_count, want_idx, existing_elem, steps) {
+    if want_idx > old_count {
         return None;
     }
-    let mut cur_hash = blake3_branch(1, &blake3_leaf(new_elem), 1, &blake3_leaf(existing_elem));
-    let mut cur_count = 2u64;
-    for s in steps {
-        if s.sibling_is_left {
-            cur_hash = blake3_branch(s.sibling_count, &s.sibling_hash, cur_count, &cur_hash);
-        } else {
-            cur_hash = blake3_branch(cur_count, &cur_hash, s.sibling_count, &s.sibling_hash);
-        }
-        cur_count += s.sibling_count;
+    let is_append = want_idx == old_count;
+    let anchor_idx = if is_append {
+        old_count.checked_sub(1)?
+    } else {
+        want_idx
+    };
+    if !verify_merkle_read(old_root, old_count, anchor_idx, existing_elem, steps) {
+        return None;
     }
-    Some((cur_hash, cur_count))
+
+    let old_leaf = VNode::opaque(blake3_leaf(existing_elem), 1, 1);
+    let new_leaf = VNode::opaque(blake3_leaf(new_elem), 1, 1);
+    let mut cur = if is_append {
+        VNode::branch(old_leaf, new_leaf)
+    } else {
+        VNode::branch(new_leaf, old_leaf)
+    };
+    for s in steps {
+        let sib = VNode::opaque(s.sibling_hash, s.sibling_count, s.sibling_height as u32);
+        cur = if s.sibling_is_left {
+            VNode::balance(sib, cur)?
+        } else {
+            VNode::balance(cur, sib)?
+        };
+    }
+    Some((cur.hash(), cur.count()))
 }
 
 // ---------------------------------------------------------------------------
@@ -296,6 +438,7 @@ impl SeqMonoid for Mat256 {
 
 enum SNode<M> {
     Leaf {
+        data: [u8; 32],
         val: M,
     },
     Branch {
@@ -322,11 +465,25 @@ impl<M: SeqMonoid> SNode<M> {
     }
     fn val(&self) -> M {
         match self {
-            Self::Leaf { val } | Self::Branch { val, .. } => *val,
+            Self::Leaf { val, .. } | Self::Branch { val, .. } => *val,
+        }
+    }
+    fn read(&self, idx: u64) -> [u8; 32] {
+        match self {
+            Self::Leaf { data, .. } => *data,
+            Self::Branch { left, right, .. } => {
+                let lc = left.count();
+                if idx < lc {
+                    left.read(idx)
+                } else {
+                    right.read(idx - lc)
+                }
+            }
         }
     }
     fn leaf(item: &[u8; 32]) -> Box<Self> {
         Box::new(Self::Leaf {
+            data: *item,
             val: M::from_item(item),
         })
     }
@@ -405,7 +562,7 @@ impl<M: SeqMonoid> SNode<M> {
             }
             Self::Branch { left, right, .. } => {
                 let lc = left.count();
-                if idx <= lc {
+                if idx < lc {
                     Self::balance(Self::insert(left, idx, item), right)
                 } else {
                     Self::balance(left, Self::insert(right, idx - lc, item))
@@ -427,6 +584,66 @@ impl<M: SeqMonoid> SNode<M> {
 
 fn make_item(i: u64) -> [u8; 32] {
     *blake3::hash(&i.to_le_bytes()).as_bytes()
+}
+
+fn check_merkle_insert_verification() {
+    let items: Vec<[u8; 32]> = (0..64u64).map(make_item).collect();
+    let base = MNode::from_slice(&items);
+    let old_root = base.hash();
+    let old_count = base.count();
+    let new_item = make_item(0xdead_beef);
+
+    // 1. Exhaustively check every insert position 0..=64 against MNode::insert.
+    for idx in 0..=old_count {
+        let mut steps = Vec::new();
+        let anchor_idx = if idx == old_count { old_count - 1 } else { idx };
+        let existing = base.prove_read(anchor_idx, &mut steps);
+        let (ver_root, ver_count) =
+            verify_merkle_insert(&old_root, old_count, idx, &existing, &new_item, &steps)
+                .expect("valid insert proof must verify");
+        let actual = MNode::insert(base.clone(), idx, new_item);
+        assert_eq!(ver_root, actual.hash(), "root mismatch at idx={idx}");
+        assert_eq!(ver_count, actual.count(), "count mismatch at idx={idx}");
+    }
+
+    // 2. Chain 200 inserts at front, back, middle, and pseudo-random indices to exercise
+    //    LL, RR, LR, and RL AVL rotations, asserting exact root equality after every step.
+    let mut tree = base;
+    let mut s_tree = SNode::<Mat256>::from_slice(&items);
+    let mut steps = Vec::new();
+    for k in 0..200u64 {
+        let cnt = tree.count();
+        let idx = match k % 4 {
+            0 => 0,
+            1 => cnt,
+            2 => cnt / 2,
+            _ => (k * 999983 + 17) % (cnt + 1),
+        };
+        let item = make_item(10_000 + k);
+        let old_r = tree.hash();
+        steps.clear();
+        let anchor_idx = if idx == cnt { cnt - 1 } else { idx };
+        let existing = tree.prove_read(anchor_idx, &mut steps);
+        let (ver_root, ver_count) =
+            verify_merkle_insert(&old_r, cnt, idx, &existing, &item, &steps)
+                .expect("chained insert proof must verify");
+        tree = MNode::insert(tree, idx, item);
+        s_tree = SNode::insert(s_tree, idx, &item);
+        assert_eq!(ver_root, tree.hash(), "chained root mismatch at step {k}");
+        assert_eq!(
+            ver_count,
+            tree.count(),
+            "chained count mismatch at step {k}"
+        );
+    }
+    // Check SNode payload read-back matches MNode across the final tree.
+    for i in 0..tree.count() {
+        steps.clear();
+        assert_eq!(s_tree.read(i), tree.prove_read(i, &mut steps));
+    }
+    println!(
+        "=== Merkle insert verifier check: 265/265 exact post-insert AVL roots verified (0 mismatches) ==="
+    );
 }
 
 fn bench_size(n: usize) {
@@ -467,12 +684,12 @@ fn bench_size(n: usize) {
     }
     let dt_m_ver = t_mv.elapsed();
 
-    // Verify insert splice timing
+    // Verify insert (with exact AVL rotation replay) timing
     let new_item = make_item(0xdead_beef);
     let t_mi_ver = Instant::now();
     for (idx, elem, st) in &proofs {
-        let res = verify_merkle_insert_splice(&rhash, rcnt, *idx, elem, &new_item, st);
-        assert!(res.is_some());
+        let res = verify_merkle_insert(&rhash, rcnt, *idx, elem, &new_item, st);
+        std::hint::black_box(res.expect("valid insert proof"));
     }
     let dt_m_ins_ver = t_mi_ver.elapsed();
 
@@ -485,6 +702,23 @@ fn bench_size(n: usize) {
     }
     let dt_m_ins = t_mi.elapsed();
 
+    // Cross-check exact post-insert root verification on live inserts at full size N
+    for k in 0..20u64 {
+        let cnt = mroot.count();
+        let pos = (k * 999983 + 7) % (cnt + 1);
+        let old_r = mroot.hash();
+        let item = make_item((n + inserts) as u64 + k);
+        steps.clear();
+        let anchor = if pos == cnt { cnt - 1 } else { pos };
+        let existing = mroot.prove_read(anchor, &mut steps);
+        let (ver_root, ver_count) =
+            verify_merkle_insert(&old_r, cnt, pos, &existing, &item, &steps)
+                .expect("live insert proof must verify");
+        mroot = MNode::insert(mroot, pos, item);
+        assert_eq!(ver_root, mroot.hash());
+        assert_eq!(ver_count, mroot.count());
+    }
+
     // 2. gf2e64 AVL rope (no proofs)
     let t0 = Instant::now();
     let mut g64 = SNode::<Mat64>::from_slice(&items);
@@ -495,6 +729,7 @@ fn bench_size(n: usize) {
         g64 = SNode::insert(g64, pos, &make_item(n as u64 + k as u64));
     }
     let dt_g64_ins = t0.elapsed();
+    std::hint::black_box(g64.read(0));
 
     // 3. fp256 element-mode AVL rope (no proofs)
     let t0 = Instant::now();
@@ -506,18 +741,21 @@ fn bench_size(n: usize) {
         f256 = SNode::insert(f256, pos, &make_item(n as u64 + k as u64));
     }
     let dt_f256_ins = t0.elapsed();
+    std::hint::black_box(f256.read(0));
 
     let avg_depth = total_steps as f64 / queries as f64;
-    let avg_proof_bytes = avg_depth * Step::WIRE_BYTES as f64 + 32.0; // steps + 32B elem
+    let avg_read_proof_bytes = avg_depth * Step::READ_WIRE_BYTES as f64 + 32.0;
+    let avg_ins_proof_bytes = avg_depth * Step::INSERT_WIRE_BYTES as f64 + 32.0;
     println!("=== N = {n} (32-byte elements) ===");
     println!(
-        "  BLAKE3 Merkle rope: build={:>8.2?}, insert={:>7.2} µs/op, prove_read={:>5.2} µs, verify_read={:>5.2} µs, verify_insert={:>5.2} µs, proof={:.0} B (depth {:.1})",
+        "  BLAKE3 Merkle rope: build={:>8.2?}, insert={:>7.2} µs/op, prove_read={:>5.2} µs, verify_read={:>5.2} µs, verify_insert={:>5.2} µs, read_proof={:.0} B / ins_proof={:.0} B (depth {:.1})",
         dt_m_build,
         dt_m_ins.as_secs_f64() * 1e6 / inserts as f64,
         dt_m_prove.as_secs_f64() * 1e6 / queries as f64,
         dt_m_ver.as_secs_f64() * 1e6 / queries as f64,
         dt_m_ins_ver.as_secs_f64() * 1e6 / queries as f64,
-        avg_proof_bytes,
+        avg_read_proof_bytes,
+        avg_ins_proof_bytes,
         avg_depth,
     );
     println!(
@@ -562,14 +800,15 @@ fn check_shape_invariance() {
     );
     println!(
         "  seqhash fp256 roots equal?      {} (canonical PSL(2) root!)",
-        f_app.val().canonical() == f_pre.val().canonical()
+        f_app.val() == f_pre.val()
     );
     assert_ne!(m_app.hash(), m_pre.hash());
-    assert_eq!(f_app.val().canonical(), f_pre.val().canonical());
+    assert_eq!(f_app.val(), f_pre.val());
 }
 
 fn main() {
     check_shape_invariance();
+    check_merkle_insert_verification();
     for n in [1_000usize, 100_000, 1_000_000] {
         bench_size(n);
     }

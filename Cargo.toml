@@ -2,7 +2,7 @@
 name = "seqhash"
 version = "1.1.0"
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.85"
 authors = ["infogulch <133882+infogulch@users.noreply.github.com>"]
 license = "MIT OR Apache-2.0"
 description = "Associative sequence hashes into 2x2 matrix groups (gf2e64, fp256)"
@@ -12,11 +12,15 @@ keywords = ["hash", "associative", "gf2", "cayley"]
 categories = ["algorithms", "cryptography"]
 publish = false
 
+[features]
+default = ["cli"]
+cli = ["dep:clap"]
+
 [dependencies]
 blake3 = "1.5"
 sha2 = "0.10"
 hex = "0.4"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive"], optional = true }
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
@@ -31,14 +35,17 @@ path = "src/lib.rs"
 [[bin]]
 name = "seqhash-gen-table"
 path = "src/bin/gen_table.rs"
+required-features = ["cli"]
 
 [[bin]]
 name = "seqhash-hygiene"
 path = "src/bin/hygiene.rs"
+required-features = ["cli"]
 
 [[bin]]
 name = "seqhash-bench"
 path = "src/bin/bench.rs"
+required-features = ["cli"]
 
 [[bench]]
 name = "hash_throughput"

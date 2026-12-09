@@ -11,7 +11,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -21,10 +21,37 @@ jobs:
         run: cargo fmt --check
       - name: clippy
         run: cargo clippy --all-targets -- -D warnings
-      - name: test
+      - name: check no-default-features lib
+        run: cargo check --no-default-features --lib
+      - name: check aarch64 PMULL target
+        run: |
+          rustup target add aarch64-unknown-linux-gnu
+          cargo check --target aarch64-unknown-linux-gnu --lib
+      - name: test (debug)
+        run: cargo test
+      - name: test (release)
         run: cargo test --release
       - name: hygiene
         run: |
           cargo run --release --bin seqhash-hygiene -- gf2e64 -L 4
           cargo run --release --bin seqhash-hygiene -- fp256 -L 4
           cargo run --release --bin seqhash-hygiene -- gf2e64 --plant-test
+          cargo run --release --bin seqhash-hygiene -- fp256 --plant-test
+
+  pcd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: fmt (pcd)
+        run: cargo fmt --check --manifest-path pcd/Cargo.toml
+      - name: clippy (pcd)
+        env:
+          RUSTC_BOOTSTRAP: "1"
+        run: cargo clippy --all-targets --manifest-path pcd/Cargo.toml -- -D warnings
+      - name: property tests (pcd)
+        env:
+          RUSTC_BOOTSTRAP: "1"
+        run: cargo test --release --manifest-path pcd/Cargo.toml --test rope_properties

@@ -155,3 +155,33 @@ fn fp256_associativity_elements_and_validation() {
     raw_neg[96..128].copy_from_slice(&neg_m.d.to_le_bytes());
     assert!(fp256::Mat256::from_bytes(&raw_neg).is_err());
 }
+
+#[test]
+fn fp256_element_mode_vectors() {
+    let elem_cases: &[(&[u8], &str)] = &[
+        (
+            b"",
+            "0858b80688f09d65ad4c7e411bbbbafa4a2737be1ada79b8f5bd715707c5de28a800e15a6a2eccdb4ffe00b59683f4e9f845dfef2f2fc20ab7eb649ce1e7da4508d6ca1201029c74fc7eabd53f3c11b78be00d1d24ea2fb2b987dfa096ae3cce6ab3c4fb2c0e517af5c587e6dfff55addf5d9a5d59060093ea7be6d74b381e27",
+        ),
+        (
+            b"abc",
+            "93ebac5d447d49e949b1f491256b210fd0c0355ccda31893bda9f0b9712cd54228675ffda55060f4f9da369cb365266b742c1f90480aeb719e96d1ebaa94c138176773a850b0999d2182e1c3600ac730b5327be5a43a74ab32fa2b46ca294e137afedf79f7e918092b67c1e2235e3a36936dfa5ec5ba516f8f58dde652970c51",
+        ),
+        (
+            b"hello world",
+            "eba5bc7ce5c0369a417c9704d15d80a961ff8e168da5db76e98774be7777c11559796d66a93bf366b1c3085328fa8138678718a7b137db431d664fc2ae421b944d2af2f132445888e0cc925e17e221a0279af6157a586a0ab9f5e116abb6f6a52d48abd9b8182a82f44b958bd9eeb18cac7bdeff215cc6d8bad69d759288f7b2",
+        ),
+    ];
+    for &(input, want) in elem_cases {
+        let dig = fp256::hash_element(input);
+        assert_eq!(hex::encode(dig), want, "hash_element({input:?})");
+        let parsed = fp256::Mat256::from_bytes(&dig).unwrap();
+        assert_eq!(fp256::element_matrix(input), parsed);
+    }
+
+    assert_eq!(fp256::hash_list(&[]), fp256::empty_digest());
+    assert_eq!(
+        hex::encode(fp256::hash_list(&[b"alpha", b"beta", b"gamma"])),
+        "f25e2184b0c879684022434bf8f57b0173840b0335e0a85e91460e8ef171623b40ab293ebf8bca8cb5188f9f10dd9fb4cad28b76031e31abfe0af225764abcad12ffbe15e9e71b593377320f978cbcc0a5eb5a22c64c5db3142504d025f0800d3e414dbb7563bbfc25b5df9b42713f4a4a4640e7bde24f14164b0e0a3b5326de"
+    );
+}

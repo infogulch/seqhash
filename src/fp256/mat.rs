@@ -4,15 +4,29 @@ use super::field::Fp256;
 
 /// Row-major `[[a, b], [c, d]]` over F_p (`p = 2^256 - 607613`).
 ///
-/// Internal arithmetic operates in SL(2, F_p); [`Self::canonical`] and [`Self::to_bytes`]
-/// project onto the simple group PSL(2, F_p) = SL(2, F_p)/{±I}.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Internal arithmetic operates in SL(2, F_p); [`PartialEq`]/[`Eq`] compare modulo `±I`
+/// (projective equality in PSL(2, F_p) = SL(2, F_p)/{±I}), matching [`Self::canonical`] and
+/// [`Self::to_bytes`].
+#[derive(Clone, Copy, Debug)]
 pub struct Mat256 {
     pub a: Fp256,
     pub b: Fp256,
     pub c: Fp256,
     pub d: Fp256,
 }
+
+impl PartialEq for Mat256 {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        if self.a == other.a && self.b == other.b && self.c == other.c && self.d == other.d {
+            return true;
+        }
+        let neg = other.neg();
+        self.a == neg.a && self.b == neg.b && self.c == neg.c && self.d == neg.d
+    }
+}
+
+impl Eq for Mat256 {}
 
 impl Mat256 {
     pub const IDENTITY: Self = Self {
@@ -201,11 +215,90 @@ mod tests {
             let m =
                 Mat256::from_shear_triple(rand_fp(&mut rng), rand_fp(&mut rng), rand_fp(&mut rng));
             assert_eq!(m.det(), Fp256::ONE);
-            assert_eq!(m.mul(m.inv_sl2()), Mat256::IDENTITY);
+            let prod = m.mul(m.inv_sl2());
+            assert_eq!(
+                (prod.a, prod.b, prod.c, prod.d),
+                (
+                    Mat256::IDENTITY.a,
+                    Mat256::IDENTITY.b,
+                    Mat256::IDENTITY.c,
+                    Mat256::IDENTITY.d,
+                )
+            );
             let bytes = m.to_bytes();
             let parsed = Mat256::from_bytes(&bytes).unwrap();
+            assert_eq!(parsed, m);
             assert_eq!(parsed, m.canonical());
+            assert_eq!(m, m.neg());
             assert_eq!(m.neg().to_bytes(), bytes);
         }
+    }
+
+    #[test]
+    fn sign_canonicalization_zero_prefix_and_psl_eq() {
+        // a = 0 in SL(2): S = [[0, 1], [-1, 0]], det = 1
+        let s = Mat256 {
+            a: Fp256::ZERO,
+            b: Fp256::ONE,
+            c: Fp256::ONE.neg(),
+            d: Fp256::ZERO,
+        };
+        let neg_s = s.neg();
+        assert_eq!(s.det(), Fp256::ONE);
+        assert!(s.is_canonical_sign());
+        assert!(!neg_s.is_canonical_sign());
+        assert_eq!(s, neg_s);
+        let canon = neg_s.canonical();
+        assert_eq!(canon.a, Fp256::ZERO);
+        assert_eq!(canon.b, Fp256::ONE);
+        assert_eq!(canon.c, Fp256::ONE.neg());
+        assert_eq!(canon.d, Fp256::ZERO);
+        assert_eq!(s.to_bytes(), neg_s.to_bytes());
+        let parsed = Mat256::from_bytes(&s.to_bytes()).unwrap();
+        assert_eq!(parsed.b, Fp256::ONE);
+        assert_eq!(parsed, s);
+        assert_eq!(parsed, neg_s);
+
+        // (0, 0, c, d): sign determined by c
+        let c_low = Fp256::from_u64(7);
+        let c_high = c_low.neg();
+        let m_c_low = Mat256 {
+            a: Fp256::ZERO,
+            b: Fp256::ZERO,
+            c: c_low,
+            d: Fp256::from_u64(99).neg(),
+        };
+        let m_c_high = m_c_low.neg();
+        assert!(m_c_low.is_canonical_sign());
+        assert!(!m_c_high.is_canonical_sign());
+        assert_eq!(m_c_low, m_c_high);
+        assert_eq!(m_c_high.canonical().c, c_low);
+        assert_eq!(m_c_high.canonical().d, m_c_low.d);
+        assert_eq!(c_high.neg(), c_low);
+
+        // (0, 0, 0, d): sign determined by d
+        let m_d_low = Mat256 {
+            a: Fp256::ZERO,
+            b: Fp256::ZERO,
+            c: Fp256::ZERO,
+            d: Fp256::from_u64(42),
+        };
+        let m_d_high = m_d_low.neg();
+        assert!(m_d_low.is_canonical_sign());
+        assert!(!m_d_high.is_canonical_sign());
+        assert_eq!(m_d_high.canonical().d, Fp256::from_u64(42));
+
+        // All-zero matrix is never canonical sign
+        let zero = Mat256 {
+            a: Fp256::ZERO,
+            b: Fp256::ZERO,
+            c: Fp256::ZERO,
+            d: Fp256::ZERO,
+        };
+        assert!(!zero.is_canonical_sign());
+
+        // Distinct PSL(2) elements compare unequal
+        assert_ne!(s, Mat256::IDENTITY);
+        assert_eq!(Mat256::IDENTITY, Mat256::IDENTITY.neg());
     }
 }

@@ -10,7 +10,7 @@
 //! and expects failure.
 
 use clap::{Parser, ValueEnum};
-use seqhash::fp256::{self, Mat256};
+use seqhash::fp256::{self, field::Fp256, Mat256};
 use seqhash::gf2e64::{self, field::F64, Mat64};
 use std::collections::HashMap;
 use std::fs;
@@ -235,32 +235,70 @@ fn load_fp256(path: Option<&str>) -> [Mat256; 256] {
     }
 }
 
-fn plant_tests() {
-    let mut t = gf2e64::embedded_matrices();
-    let p = t[0].mul(t[1]);
-    t[255] = p.inv().unwrap();
-    assert!(check_table(&t, 3).is_err(), "planted len-3 must fail");
-    println!("planted length-3 relation: correctly rejected");
+fn plant_tests(construction: Construction) {
+    match construction {
+        Construction::Gf2e64 => {
+            let mut t = gf2e64::embedded_matrices();
+            let p = t[0].mul(t[1]);
+            t[255] = p.inv().unwrap();
+            let err = check_table(&t, 3).expect_err("planted gf2e64 len-3 must fail");
+            assert!(
+                err.contains("length 3"),
+                "expected length-3 failure, got: {err}"
+            );
+            println!("gf2e64 planted length-3 relation: correctly rejected ({err})");
 
-    let mut t2 = gf2e64::embedded_matrices();
-    let m = Mat64 {
-        a: F64::ONE,
-        b: F64::new(12345),
-        c: F64::ZERO,
-        d: F64::ONE,
-    };
-    assert!(m.mul(m).is_identity());
-    let a = t2[50];
-    t2[200] = a;
-    t2[201] = a.inv().unwrap().mul(m);
-    assert!(check_table(&t2, 4).is_err(), "planted involution must fail");
-    println!("planted length-2 involution: correctly rejected");
+            let mut t2 = gf2e64::embedded_matrices();
+            let m = Mat64 {
+                a: F64::ONE,
+                b: F64::new(12345),
+                c: F64::ZERO,
+                d: F64::ONE,
+            };
+            assert!(!m.is_identity() && m.mul(m).is_identity());
+            t2[201] = t2[200].inv().unwrap().mul(m);
+            let err = check_table(&t2, 4).expect_err("planted gf2e64 involution must fail");
+            assert!(
+                err.contains("involution"),
+                "expected involution failure, got: {err}"
+            );
+            println!("gf2e64 planted length-2 involution: correctly rejected ({err})");
+        }
+        Construction::Fp256 => {
+            let mut t = fp256::embedded_matrices();
+            let p = t[0].mul(t[1]);
+            t[255] = p.inv_sl2().canonical();
+            let err = check_table(&t, 3).expect_err("planted fp256 len-3 must fail");
+            assert!(
+                err.contains("length 3"),
+                "expected length-3 failure, got: {err}"
+            );
+            println!("fp256 planted length-3 relation: correctly rejected ({err})");
+
+            // S = [[0, 1], [-1, 0]] has det = 1, S != ±I, S^2 = -I ≡ I in PSL(2, F_p).
+            let mut t2 = fp256::embedded_matrices();
+            let s = Mat256 {
+                a: Fp256::ZERO,
+                b: Fp256::ONE,
+                c: Fp256::ONE.neg(),
+                d: Fp256::ZERO,
+            };
+            assert!(!s.is_psl_identity() && s.mul(s).is_psl_identity());
+            t2[201] = t2[200].inv_sl2().mul(s).canonical();
+            let err = check_table(&t2, 4).expect_err("planted fp256 involution must fail");
+            assert!(
+                err.contains("involution"),
+                "expected involution failure, got: {err}"
+            );
+            println!("fp256 planted length-2 involution: correctly rejected ({err})");
+        }
+    }
 }
 
 fn main() {
     let args = Args::parse();
     if args.plant_test {
-        plant_tests();
+        plant_tests(args.construction);
         return;
     }
     let l = if args.max_len > 4 {

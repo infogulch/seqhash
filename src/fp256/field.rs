@@ -4,8 +4,9 @@
 //! `p = 2^256 - c`, `(p - 1) / 2` (255-bit), and `(p + 1) / 12` (253-bit)
 //! are all prime (p ≡ 11 mod 12).
 //!
-//! Pseudo-Mersenne reduction (`2^256 ≡ c mod p`) takes 4 u64×u64 products
-//! plus one small fold, in pure safe Rust.
+//! Full field multiplication takes 16 u64×u64 limb products (`mul_wide`), followed by
+//! pseudo-Mersenne reduction (`2^256 ≡ c mod p`) in 4 u64×u64 products plus one small fold,
+//! in pure safe Rust.
 
 /// Reduction constant `c` in `p = 2^256 - c`.
 pub const C: u64 = 607_613;
