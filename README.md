@@ -3,7 +3,7 @@
 A non-commutative monoid homomorphism into $2\times 2$ matrix groups: $H(x \Vert y) = H(x)\cdot H(y)$
 with $H(\varepsilon) = I$. Deliberately extensible on both the **left** and the **right**, giving
 **canonical, tree-shape-independent digests** with $O(1)$ per-node state, $O(\log N)$ edits on
-any balanced tree, and **$O(1)$-in-$N$ light-client verification** when paired with recursive PCD.
+any balanced tree, and **constant-size ($O(1)$-in-$N$) light-client verification** when paired with recursive PCD.
 
 **Start here:** [docs/WRITEUP.md](docs/WRITEUP.md) — full technical report, attacks, theoretical
 limits, and apples-to-apples benchmarks against a plain BLAKE3 Merkle rope.
@@ -100,7 +100,7 @@ assert_ne!(hash_list(&[b"ab", b"c"]), hash_list(&[b"a", b"bc"]));
 - **Opaque partial products do not bind:** $O(1)$ algebraic matrix inversion forges bare
   membership, absence, and sorted-insertion proofs in *every* matrix group, including `fp256`.
 - **`gf2e64` is not adversarially collision- or preimage-resistant:** short explicit collisions
-  cost $\sim 2^{32}$ (Mullan–Tsaban), and Bruhat + Borel + $\mathbb{F}_{2^{64}}^*$ DLP gives
+  cost $\sim 2^{32}$ (Mullan–Tsaban), and Bruhat + Borel + $\mathbb{F}_{2^{64}}^{\times}$ DLP gives
   explicit $\sim 3$–$4$ KiB preimages, $H(z)=I$ relations, and chosen-prefix collisions in ms after
   $\sim 2^{35}$–$2^{37}$ precomputation; see [docs/gf2e64/SECURITY.md](docs/gf2e64/SECURITY.md).
 - **`fp256`** targets $\sim 2^{128}$ resistance against all known Cayley-hash attacks

@@ -29,12 +29,12 @@ An early 2021 prototype hashed elements into $8\times 8$ matrices over $\mathbb{
 Our first frozen construction, **`gf2e64`**, maps each byte to a BLAKE3-derived matrix in $\mathrm{GL}(2, \mathbb{F}_{2^{64}})$ filtered for irreducible characteristic polynomials (32-byte digests, ~141 MB/s with PCLMULQDQ). Despite passing table hygiene (0/32,640 commuting pairs, girth $> 6$), four attacks dismantle adversarial claims:
 
 1. **Smooth-order & central collisions:** $2^{64}-1 = 3\cdot 5\cdot 17\cdot 257\cdot 641\cdot 65537\cdot 6700417$ is smooth. Any split word $w$ satisfies $H(w)^{2^{64}-1} = I$, breaking **unrestricted succinct repeats `(w, k)` in $O(1)$**. For explicit messages, projective-order central hits ($H(w)^D = \lambda I \implies H(w^D \Vert u) = H(u \Vert w^D)$) cost $\sim 2q/D$ ($\approx 2^{35.3}$ at 4 GiB; concrete length-5 hit `f78d324552` measured).
-2. **Mullan–Tsaban short collisions:** Generic birthday on $\mathbb{P}^1(\mathbb{F}_q)$ finds Borel words fixing $\infty$ in $O(\sqrt{q})$, yielding explicit $\sim 1$ KiB collisions in **$\sim 2^{32}$** work on `gf2e64` and **$\sim 2^{63.5}$** on `gf2e127` ($\mathrm{SL}(2, \mathbb{F}_{2^{127}})$).
-3. **Elementary Bruhat + Borel + DLP preimages (no FPPR needed):** Even without characteristic-2 polynomial-system factoring (FPPR/Petit), combining Mullan–Tsaban's Borel step with easy finite-field DLP and the Bruhat decomposition $T = B_1 M_0 B_2$ breaks preimages, universal relations $H(z)=I$, and chosen-prefix collisions:
+2. **Mullan–Tsaban short collisions:** Generic birthday on $\mathbb{P}^1(\mathbb{F}_q)$ finds Borel words fixing $\infty$ in $O(\sqrt{q})$, yielding explicit $\sim 1$ KiB collisions in **about $2^{32}$ work** on `gf2e64` and **about $2^{63.5}$ work** on `gf2e127` ($\mathrm{SL}(2, \mathbb{F}_{2^{127}})$).
+3. **Elementary Bruhat + Borel + DLP preimages (no FPPR needed):** Even without characteristic-2 polynomial-system factoring (FPPR/Petit), combining Mullan–Tsaban's Borel step with easy finite-field DLP and the Bruhat decomposition $`T = B_1 M_0 B_2`$ breaks preimages, universal relations $H(z)=I$, and chosen-prefix collisions:
    - *One-time precomputation:* find $m \approx 100\text{–}250$ Borel words $w_i$ fixing $\infty$ ($\sim \sqrt{m\cdot q}$ work: $\sim 2^{35}\text{–}2^{37}$ on `gf2e64`, $\sim 2^{66}\text{–}2^{68}$ on `gf2e127`).
-   - *Trivial diagonal DLP:* compute discrete logs of diagonal entries in $\mathbb{F}_q^*$—milliseconds via Pohlig–Hellman for $\mathbb{F}_{2^{64}}^*$, and **sub-second via Coppersmith (1984) / Function Field Sieve for $\mathbb{F}_{2^{127}}^*$**.
-   - *Bruhat factorization:* fix any generator $M_0 = \bigl(\begin{smallmatrix}a & b \cr c & d\end{smallmatrix}\bigr)$ ($c\neq 0$). In $B_1 M_0 B_2 = T$, both $(2,1) = \beta_1 c \alpha_2$ and $\det$ depend *only* on the diagonals of $B_1, B_2$. A small modular subset-sum over the $w_i$ matches them in milliseconds.
-   - *$\mathbb{F}_2$-linear adjustment:* using $u_1 = w_1 w_2$ and $u_2 = w_2 w_1$ (identical diagonal $(\alpha,\beta)$, distinct top-right entries), appending $\prod_{i=0}^{n-1} u_{s_i}$ spans all of $\mathbb{F}_{2^n}$ linearly over $\mathbb{F}_2$. Two $n\times n$ linear solves match $(1,1)$ and $(2,2)$ exactly; $(1,2)$ follows from $\det$ and $t_{21}\neq 0$.
+   - *Trivial diagonal DLP:* compute discrete logs of diagonal entries in $\mathbb{F}_q^{\times}$—milliseconds via Pohlig–Hellman for $\mathbb{F}_{2^{64}}^{\times}$, and **sub-second** via Coppersmith (1984) / Function Field Sieve for $\mathbb{F}_{2^{127}}^{\times}$.
+   - *Bruhat factorization:* fix any generator $M_0$ with bottom-left entry $c \neq 0$. In $`B_1 M_0 B_2 = T`$, both $`(2,1) = \beta_1 c \alpha_2`$ and $\det$ depend *only* on the diagonals of $B_1$ and $B_2$. A small modular subset-sum over the $w_i$ matches them in milliseconds.
+   - *Linear adjustment over* $\mathbb{F}_2$: using $`u_1 = w_1 w_2`$ and $`u_2 = w_2 w_1`$ (identical diagonal $(\alpha,\beta)$, distinct top-right entries), appending $`\prod_{i=0}^{n-1} u_{s_i}`$ spans all of $\mathbb{F}_{2^n}$ linearly over $\mathbb{F}_2$. Two $n\times n$ linear solves match $(1,1)$ and $(2,2)$ exactly; $(1,2)$ follows from $\det$ and $t_{21}\neq 0$.
    - *Result:* after one-time precomputation, **arbitrary $\sim 3\text{–}4$ KiB preimages on `gf2e64` take milliseconds**, and **`gf2e127` preimage resistance is capped at $\sim 2^{66}\text{–}2^{68}$**.
 
 | Construction | Group | Best known explicit collision | Best known preimage / $H(z)=I$ | Succinct `(w,k)` |
@@ -47,7 +47,7 @@ Our first frozen construction, **`gf2e64`**, maps each byte to a BLAKE3-derived 
 
 ## 3. Prime-Field `fp256` and the 3-Mul Shear-Triple Map
 
-To push both Mullan–Tsaban and Bruhat+Borel precomputation to $\sim 2^{128}$ while escaping characteristic-2 DLP and FPPR factoring, we move to the simple group $\mathrm{PSL}(2, \mathbb{F}_p) = \mathrm{SL}(2, \mathbb{F}_p)/\lbrace\pm I\rbrace$ over:
+To push both Mullan–Tsaban and Bruhat+Borel precomputation to $\sim 2^{128}$ while escaping characteristic-2 DLP and FPPR factoring, we move to the simple group $`\mathrm{PSL}(2, \mathbb{F}_p) = \mathrm{SL}(2, \mathbb{F}_p)/\lbrace\pm I\rbrace`$ over:
 
 ```math
 p = 2^{256} - 607613 = \mathtt{0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffff6ba83}.
@@ -87,11 +87,17 @@ Even in `fp256`, the server can insert $25$ at an **unsorted** slot—producing 
 P' = A \cdot H(p)^{-1}, \qquad S' = H(s)^{-1} \cdot B, \qquad \mathrm{root}' = A \cdot H(25) \cdot B.
 ```
 
-All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out. Computing the **algebraic matrix inverse** $\bigl(\begin{smallmatrix}a & b \cr c & d\end{smallmatrix}\bigr)^{-1} = \bigl(\begin{smallmatrix}d & -b \cr -c & a\end{smallmatrix}\bigr)$ takes **zero multiplications**, even though finding an explicit *preimage* of $H(p)^{-1}$ is targeted at $\sim 2^{128}$.
+All three checks pass identically because $H(p)^{-1}$ and $H(s)^{-1}$ cancel out. Computing the **algebraic matrix inverse** takes **zero multiplications**:
+
+```math
+\begin{pmatrix}a & b \\ c & d\end{pmatrix}^{-1} = \begin{pmatrix}d & -b \\ -c & a\end{pmatrix},
+```
+
+even though finding an explicit *preimage* of $H(p)^{-1}$ is targeted at $\sim 2^{128}$.
 
 ### 4.2 Why you cannot just pick a "hard-to-invert" finite associative monoid
 Any fixed-size associative hash ($k$ bits) defines a finite monoid $M$ of size $\le 2^k$:
-- **Concrete groups:** Every explicit group used in cryptography ($\mathrm{GL}_n/\mathrm{SL}_n$, $\mathbb{Z}_N^*$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) computes $A^{-1}$ in $O(1)$ or polynomial time *without* knowing the group order. That alone is enough for the §4.1 forgery.
+- **Concrete groups:** Every explicit group used in cryptography ($`\mathrm{GL}_n/\mathrm{SL}_n`$, $\mathbb{Z}_N^{\times}$, class groups $\mathrm{Cl}(\Delta)$, elliptic curves) computes $A^{-1}$ in $O(1)$ or polynomial time *without* knowing the group order. That alone is enough for the §4.1 forgery.
 - **Non-group finite monoids:** By Green's relations and the **Rees–Suschkewitsch theorem**, non-invertible generators irreversibly lose rank (as in poncho's $\mathbb{Z}/256\mathbb{Z}$ break) until collapsing into a minimal ideal built around a group.
 - **Commutative division vs. non-commutative groups:** RSA accumulators *do* achieve hard division ($e$-th roots $A^{1/e} \bmod N$ under Strong RSA, even though $A^{-1} \bmod N$ is easy), enabling $O(1)$ proofs—but only for **unordered sets** because exponentiation commutes. No compact, associative, *non-commutative* analog of Strong RSA is known.
 
@@ -110,12 +116,12 @@ Drop `Mat64` (32 B, non-adversarial only) or `Mat256` (128 B) into any balanced 
 ### Regime 2: Elastic sharded verifiable ropes via `(digest, count)` PCD
 For an untrusted server serving positional reads/slices/inserts/deletes against a plain linear content hash `(H(doc), len)`:
 - Each tree node proves only **`(digest, count)`**—no `min`/`max` comparison gadgets.
-- In our Plonky2 prototype (`pcd/`), we work in $\mathrm{SL}(2, \mathbb{F}_{p^4})$ over Goldilocks $p = 2^{64}-2^{32}+1$ using the irreducible quartic extension $\mathbb{F}_{p^4} = \mathbb{F}_{p^2}[W]/(W^2-u) \cong \mathbb{F}_p[W]/(W^4-7)$ ($q \approx 2^{256}$, $\sqrt{q} \approx 2^{128}$). Each 2×2 matrix multiply is **24 `ExtensionTarget<2>` muls** inside a single 16,384-gate 2-to-1 cyclic Plonky2 circuit (zero trusted setup).
-- **Important nuance on Goldilocks smoothness:** $\mathbb{F}_{p^4}^*$ is **83-bit smooth** ($p-1 = 2^{32}(2^{32}-1)$, $p+1 = 2\cdot 7\cdot 179\cdot(\text{53-bit})$, $p^2+1$ has an 83-bit largest factor), so Pohlig–Hellman DLP in $\mathbb{F}_{p^4}^*$ is only $\sim 2^{42}$. Why does the prototype still target $\sim 2^{128}$?
+- In our Plonky2 prototype (`pcd/`), we work in $\mathrm{SL}(2, \mathbb{F}_{p^4})$ over Goldilocks $p = 2^{64}-2^{32}+1$ using the irreducible quartic extension $`\mathbb{F}_{p^4} = \mathbb{F}_{p^2}[W]/(W^2-u) \cong \mathbb{F}_p[W]/(W^4-7)`$ ($q \approx 2^{256}$, $\sqrt{q} \approx 2^{128}$). Each 2×2 matrix multiply is **24 `ExtensionTarget<2>` muls** inside a single 16,384-gate 2-to-1 cyclic Plonky2 circuit (zero trusted setup).
+- **Important nuance on Goldilocks smoothness:** $\mathbb{F}_{p^4}^{\times}$ is **83-bit smooth** ($p-1 = 2^{32}(2^{32}-1)$, $p+1 = 2\cdot 7\cdot 179\cdot(\text{53-bit})$, $p^2+1$ has an 83-bit largest factor), so Pohlig–Hellman DLP in $\mathbb{F}_{p^4}^{\times}$ is only $\sim 2^{42}$. Why does the prototype still target $\sim 2^{128}$?
   1. Borel search on $\mathbb{P}^1(\mathbb{F}_{p^4})$ still costs $\sim \sqrt{q} = p^2 \approx 2^{128}$ before any diagonal DLP helps.
   2. The circuit range-checks `count < 2^48` (allowing up to $2.8 \times 10^{14}$ leaves while preventing mod-$p$ wraparound). Any smooth-order collision with length $D < 2^{48}$ requires hitting projective order $\mid D$, which has probability $\sim D/(2q) < 2^{-209}$.
   3. Still, a prime-field curve-native PCD (e.g. Halo2/Pasta over a 255-bit prime $\mathbb{F}_r$) avoids extension-field structure entirely and is the cleaner production target if smoothness/Weil-descent risk is a concern.
-- **Elastic zero-root-change sharding:** $K$ servers can hold disjoint contiguous segments $S_1,\ldots,S_K$. When Shard 1 offloads a suffix subtree $M$ to Shard 2:
+- **Elastic zero-root-change sharding:** $K$ servers can hold disjoint contiguous segments $`S_1,\ldots,S_K`$. When Shard 1 offloads a suffix subtree $M$ to Shard 2:
   ```math
   (S_1' \cdot M) \cdot S_2 = S_1' \cdot (M \cdot S_2).
   ```

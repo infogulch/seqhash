@@ -276,29 +276,29 @@ attack combining Mullan–Tsaban’s Borel step, smooth $\mathbb{F}_{2^{64}}^*$ 
 decomposition:
 
 1. **One-time table precomputation:** Find $m \approx 100$–$250$ short positive words
-   $w_1,\ldots,w_m$ fixing $\infty\in\mathbb{P}^1(\mathbb{F}_{2^{64}})$ (upper-triangular matrices
-   $H(w_i)=\bigl(\begin{smallmatrix}\alpha_i & * \cr 0 & \beta_i\end{smallmatrix}\bigr)$) by
+   $`w_1,\ldots,w_m`$ fixing $\infty\in\mathbb{P}^1(\mathbb{F}_{2^{64}})$ (upper-triangular matrices
+   $`H(w_i)=\bigl(\begin{smallmatrix}\alpha_i & * \\ 0 & \beta_i\end{smallmatrix}\bigr)`$) by
    matching $H(u)\cdot\infty = H(v)^{-1}\cdot\infty$. Cost: $\sim \sqrt{m\cdot q}\approx 2^{35}$–$2^{37}$
    with MITM (or $m\sqrt{q}$ memoryless).
-2. **Trivial diagonal DLP:** Compute discrete logs of $(\alpha_i,\beta_i)$ in $\mathbb{F}_{2^{64}}^*$
+2. **Trivial diagonal DLP:** Compute discrete logs of $`(\alpha_i,\beta_i)`$ in $\mathbb{F}_{2^{64}}^{\times}$
    via Pohlig–Hellman (largest factor $6700417\approx 2^{22.7}$; milliseconds).
-3. **Bruhat factorization $B_1 M_0 B_2 = T$:** Fix any generator $M_0=\bigl(\begin{smallmatrix}a & b \cr c & d\end{smallmatrix}\bigr)$
+3. **Bruhat factorization $`B_1 M_0 B_2 = T`$:** Fix any generator $`M_0=\bigl(\begin{smallmatrix}a & b \\ c & d\end{smallmatrix}\bigr)`$
    (every generator has $c\neq 0$). For any target $T$ with $t_{21}\neq 0$ (if $t_{21}=0$, e.g.
-   $T=I$, pick a byte $b_1$, target $T' = T M_{b_1}^{-1}$, and append $b_1$), upper-triangular
-   $B_1=\bigl(\begin{smallmatrix}\alpha_1 & x_1 \cr 0 & \beta_1\end{smallmatrix}\bigr)$ and
-   $B_2=\bigl(\begin{smallmatrix}\alpha_2 & x_2 \cr 0 & \beta_2\end{smallmatrix}\bigr)$ satisfy
-   $(B_1 M_0 B_2)_{21}=\beta_1 c \alpha_2$ and $\det(B_1 M_0 B_2)=\alpha_1\beta_1\alpha_2\beta_2\det(M_0)$
-   independently of $x_1,x_2$. Solve a 2D modular subset-sum over the precomputed Borel words
+   $T=I$, pick a byte $b_1$, target $`T' = T M_{b_1}^{-1}`$, and append $b_1$), upper-triangular
+   $`B_1=\bigl(\begin{smallmatrix}\alpha_1 & x_1 \\ 0 & \beta_1\end{smallmatrix}\bigr)`$ and
+   $`B_2=\bigl(\begin{smallmatrix}\alpha_2 & x_2 \\ 0 & \beta_2\end{smallmatrix}\bigr)`$ satisfy
+   $`(B_1 M_0 B_2)_{21}=\beta_1 c \alpha_2`$ and $`\det(B_1 M_0 B_2)=\alpha_1\beta_1\alpha_2\beta_2\det(M_0)`$
+   independently of $`x_1, x_2`$. Solve a 2D modular subset-sum over the precomputed Borel words
    (CRT / Wagner $k$-tree / LLL; milliseconds) to match those two diagonal equations (accounting
    for the fixed diagonal shift of step 4).
-4. **Match $x_1, x_2$ by $\mathbb{F}_2$-linear algebra:** Pick two non-commuting Borel words
-   $w_1,w_2$ and set $u_1=w_1 w_2$, $u_2=w_2 w_1$ (identical diagonal $(\alpha,\beta)$, distinct
-   top-right entries $r_1\neq r_2$). Appending $\prod_{i=0}^{63} u_{s_i}$ multiplies the diagonal
+4. **Match $`x_1, x_2`$ by $\mathbb{F}_2$-linear algebra:** Pick two non-commuting Borel words
+   $`w_1, w_2`$ and set $`u_1 = w_1 w_2`$, $`u_2 = w_2 w_1`$ (identical diagonal $(\alpha,\beta)$, distinct
+   top-right entries $`r_1 \neq r_2`$). Appending $`\prod_{i=0}^{63} u_{s_i}`$ multiplies the diagonal
    by fixed $(\alpha^{64},\beta^{64})$ and adds
-   $(r_1+r_2)\beta^{63}\sum_{i:s_i=2}(\alpha/\beta)^i$ to the top-right entry. When $\alpha/\beta$
-   generates $\mathbb{F}_{2^{64}}$, $\lbrace (\alpha/\beta)^i \rbrace_{i=0}^{63}$ is an $\mathbb{F}_2$-basis,
+   $`(r_1+r_2)\beta^{63}\sum_{i:s_i=2}(\alpha/\beta)^i`$ to the top-right entry. When $\alpha/\beta$
+   generates $\mathbb{F}_{2^{64}}$, $`\lbrace (\alpha/\beta)^i \rbrace_{i=0}^{63}`$ is an $\mathbb{F}_2$-basis,
    so two $64\times 64$ linear solves over $\mathbb{F}_2$ (microseconds) hit the exact required
-   $x_1, x_2$ matching $(1,1)$ and $(2,2)$ of $T$; $(1,2)$ then matches automatically from
+   $`x_1, x_2`$ matching $(1,1)$ and $(2,2)$ of $T$; $(1,2)$ then matches automatically from
    $\det$ and $t_{21}\neq 0$.
 
 Result: after a single $\sim 2^{35}$–$2^{37}$ precomputation per table, **any** digest $T$
